@@ -13,7 +13,7 @@
   var ALERTA_VENTO = 40;               // km/h — rajadas a partir daqui merecem atenção
   var lado = "sao-sebastiao", diaSel = 0;
   var oficialAgora = false, vento = {}, clima = {}, registrado = {}, aoVivo = {}, GW = 720, GL = 30, GR = 6;
-  var modelo = {}, temModelo = false, qualidade = {};
+  var modelo = {}, temModelo = false, qualidade = {}, transito = [];
   try { lado = localStorage.getItem("vdb-planeje-lado") || lado; } catch (e) {}
   if (!NOMES[lado]) lado = "sao-sebastiao";
 
@@ -188,8 +188,31 @@
         '<p class="pl-nota">Previsão do Open-Meteo para o canal. A decisão de parar a travessia é sempre da operadora e da Marinha.</p></div>';
     }
 
-    raiz.innerHTML = '<div class="pl-grade">' + htmlProx + htmlVento + "</div>" + htmlSete;
+    raiz.innerHTML = '<div class="pl-grade">' + htmlProx + htmlTransito() + htmlVento + "</div>" + htmlSete;
     ligar(sSel);
+  }
+
+  // trânsito agora nas estradas de acesso (Google Routes, SQL 013) — só o "agora", sem histórico
+  function htmlTransito() {
+    var ida = transito.filter(function (t) { return t.sentido === "ida"; }), volta = transito.filter(function (t) { return t.sentido === "volta"; });
+    var mostrar = lado === "ilhabela" ? volta.concat(ida) : ida.concat(volta);
+    if (!mostrar.length) return "";
+    var nivel = function (a) { return a >= 30 ? "vermelho" : a >= 10 ? "amarelo" : "verde"; };
+    var serra = ida.filter(function (t) { return t.rota === "sp" || t.rota === "sjc"; }).reduce(function (m, t) { return Math.max(m, t.atraso || 0); }, 0);
+    var saida = volta.reduce(function (m, t) { return Math.max(m, t.atraso || 0); }, 0);
+    var frase = lado === "ilhabela"
+      ? (saida >= 15 ? "⚠️ Trânsito pesado para chegar à balsa em Ilhabela" : "Acesso à balsa em Ilhabela sem lentidão forte")
+      : (serra >= 30 ? "⚠️ Muito movimento descendo a serra: a fila em São Sebastião tende a aumentar nas próximas 2 a 3 horas"
+        : serra >= 10 ? "Movimento moderado descendo a serra" : "Serra livre: pouca gente chegando agora");
+    var mais = mostrar.reduce(function (m, t) { return !m || new Date(t.lido_em) > new Date(m) ? t.lido_em : m; }, null);
+    var min = mais ? Math.max(0, Math.round((Date.now() - new Date(mais).getTime()) / 60000)) : null;
+    return '<div class="pl-card"><div class="pl-cab"><h3>Estradas agora</h3><small>trânsito até a balsa</small></div>' +
+      '<p class="pl-frase' + (frase.indexOf("⚠️") === 0 ? " alerta" : "") + '">' + esc(frase) + "</p>" +
+      '<ul class="pl-rotas">' + mostrar.map(function (t) {
+        var a = t.atraso || 0;
+        return '<li><span>' + esc(t.nome) + "</span><b class=\"" + nivel(a) + '">' + (a ? "+" + a + " min" : "normal") + "</b><small>" + hhmm(t.minutos) + " agora</small></li>";
+      }).join("") + "</ul>" +
+      '<p class="pl-nota">Tempo com trânsito, comparado ao tempo sem trânsito. Fonte: Google' + (min != null ? ", atualizado há " + min + " min" : "") + ".</p></div>";
   }
 
   function ligar(sSel) {
@@ -228,7 +251,7 @@
   function carregarProprios() {
     if (!cfg.supabaseUrl) return Promise.resolve();
     return Promise.all([api("espera_12h"), api("semaforo_atual"), api("espera_oficial_12h"), api("espera_oficial_atual"),
-                        api("previsao_semana"), api("previsao_qualidade_atual")]).then(function (r) {
+                        api("previsao_semana"), api("previsao_qualidade_atual"), api("transito_atual")]).then(function (r) {
       registrado = {}; aoVivo = {}; oficialAgora = false;
       var hoje = iso(agoraSP());
       (Array.isArray(r[0]) ? r[0] : []).forEach(function (d) {
@@ -250,6 +273,7 @@
       pv.forEach(function (x) { modelo[x.lado + "|" + x.dia + "|" + x.hora] = { m: x.mediana, lo: x.p10, hi: x.p90, n: x.casos }; });
       qualidade = {};
       (Array.isArray(r[5]) ? r[5] : []).forEach(function (x) { qualidade[x.lado] = x; });
+      transito = Array.isArray(r[6]) ? r[6] : [];
     });
   }
   function carregarVento() {
@@ -281,5 +305,5 @@
   Promise.all([carregarProprios(), carregarVento()]).then(desenhar);
   setInterval(function () { if (!document.hidden) carregarProprios().then(desenhar); }, 300000);
   // para testar no navegador sem o SQL 012: VDB_PLANEJE.simular([...linhas], {lado: {...}})
-  window.VDB_PLANEJE = { simular: function (linhas, q) { modelo = {}; temModelo = linhas.length > 0; linhas.forEach(function (x) { modelo[x.lado + "|" + x.dia + "|" + x.hora] = { m: x.mediana, lo: x.p10, hi: x.p90, n: x.casos }; }); qualidade = q || {}; desenhar(); } };
+  window.VDB_PLANEJE = { transito: function (t) { transito = t; desenhar(); }, simular: function (linhas, q) { modelo = {}; temModelo = linhas.length > 0; linhas.forEach(function (x) { modelo[x.lado + "|" + x.dia + "|" + x.hora] = { m: x.mediana, lo: x.p10, hi: x.p90, n: x.casos }; }); qualidade = q || {}; desenhar(); } };
 })();

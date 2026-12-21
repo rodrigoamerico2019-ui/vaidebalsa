@@ -1055,3 +1055,11 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .pl-qual{margin:10px 0 0;font-size:.86rem;color:var(--suave);line-height:1.5}
 .pl-qual b{color:var(--oceano)}
 .pl-qual.alerta{color:#92400E}
+
+/* Planeje: estradas agora (Google, SQL 013) */
+.pl-rotas{list-style:none;margin:6px 0 8px;padding:0;display:grid;gap:8px}
+.pl-rotas li{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:baseline;padding:8px 10px;background:var(--nevoa);border-radius:12px}
+.pl-rotas span{font-weight:700;color:var(--oceano);font-size:.9rem}
+.pl-rotas b{font:900 1rem var(--titulo);text-align:right}
+.pl-rotas b.verde{color:#16A34A}.pl-rotas b.amarelo{color:#B45309}.pl-rotas b.vermelho{color:#DC2626}
+.pl-rotas small{grid-column:1/-1;color:var(--suave);font-size:.78rem}
