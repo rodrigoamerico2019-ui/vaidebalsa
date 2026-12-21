@@ -1043,3 +1043,15 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .secao-cams + .guia-home{padding:34px 0 0}
 .banner-home{margin-top:8px}
 .banner-home + .secao.fila{padding-top:40px}
+
+/* Planeje: previsão com faixa e "aprendendo" (SQL 012) */
+.pl-fx-l{stroke:#0A2C52;stroke-width:1.4;opacity:.55}
+.pl-b.aprendendo{fill:#E6EBF2}
+.pl-col .pl-fx{display:block;font:600 .66rem var(--corpo);font-style:normal;color:var(--suave);margin:-3px 0 3px}
+.pl-col.aprendendo b{color:#9aa8b8}.pl-col.aprendendo .pl-trilho span{background:#E6EBF2}
+.pl-dia.cinza{border-bottom-color:#cbd5e1}
+.pl-leg i.fx{background:none;border-left:2px solid rgba(10,44,82,.55);border-radius:0;width:6px}
+.pl-leg i.apr{background:#E6EBF2}
+.pl-qual{margin:10px 0 0;font-size:.86rem;color:var(--suave);line-height:1.5}
+.pl-qual b{color:var(--oceano)}
+.pl-qual.alerta{color:#92400E}
