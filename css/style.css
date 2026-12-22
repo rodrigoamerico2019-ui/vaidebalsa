@@ -1063,3 +1063,39 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .pl-rotas b{font:900 1rem var(--titulo);text-align:right}
 .pl-rotas b.verde{color:#16A34A}.pl-rotas b.amarelo{color:#B45309}.pl-rotas b.vermelho{color:#DC2626}
 .pl-rotas small{grid-column:1/-1;color:var(--suave);font-size:.78rem}
+
+/* Topo: "Saio agora ou espero?" */
+.saio{margin-top:12px;background:#fff;color:var(--oceano);border-radius:16px;padding:12px 14px}
+.saio-cab{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.saio-cab>b{font:900 italic 1.08rem var(--titulo)}
+.saio-cab>i{font:800 .62rem var(--corpo);font-style:normal;letter-spacing:.06em;background:var(--sol);color:var(--oceano);padding:3px 7px;border-radius:99px}
+.saio-lados{margin-left:auto;display:inline-flex;background:var(--nevoa);border-radius:99px;padding:3px}
+.saio-lados button{border:0;background:none;font:700 .76rem var(--corpo);color:var(--suave);padding:7px 11px;border-radius:99px;cursor:pointer}
+.saio-lados button[aria-pressed="true"]{background:var(--oceano);color:#fff}
+.saio-resp{margin:10px 0;padding:9px 12px;border-radius:12px;border-left:6px solid}
+.saio-resp strong{display:block;font:900 1.22rem/1.2 var(--titulo)}
+.saio-resp span{display:block;font-size:.84rem;line-height:1.4;margin-top:2px;color:#33475f}
+.saio-resp.verde{background:#E8F9EE;border-color:#22C55E}.saio-resp.amarelo{background:#FFF7DB;border-color:var(--sol)}.saio-resp.vermelho{background:#FDECEC;border-color:#EF4444}
+.saio-linha{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.saio-linha li{text-align:center;border-radius:12px;padding:7px 2px 8px;background:#EEF2F7}
+.saio-linha small{display:block;font-size:.72rem;font-weight:700;opacity:.85}
+.saio-linha b{font:900 1.08rem var(--titulo)}
+.saio-linha .verde{background:#BBF0CD;color:#0B4A22}.saio-linha .amarelo{background:#FFE08A;color:#5A3E00}.saio-linha .vermelho{background:#EF4444;color:#fff}
+.saio-linha .incerto,.saio-pe .inc{background:repeating-linear-gradient(135deg,#E3E9F1 0 6px,#F4F7FB 6px 12px);color:#33475f}
+.saio-linha li:first-child{outline:3px solid var(--oceano);outline-offset:-1px}
+.saio-pe{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:9px;font-size:.76rem;color:var(--suave)}
+.saio-pe a{color:var(--mar);font-weight:800;font-size:.86rem;text-decoration:none;white-space:nowrap}
+.saio-pe .inc{display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px}
+/* níveis de fila no Planeje: verde até 30 min, amarelo até 1h, vermelho acima */
+.pl-b.prev.verde{fill:#A9E8BF}.pl-b.prev.amarelo{fill:#FFE08A}.pl-b.prev.vermelho{fill:#F9B4AE}
+.pl-b.reg.verde{fill:#22A35A}.pl-b.reg.amarelo{fill:#E0A400}.pl-b.reg.vermelho{fill:#DC3A3A}
+.pl-b.sel{stroke:var(--oceano);stroke-width:2.5}
+.pl-col.verde span{background:#A9E8BF}.pl-col.amarelo span{background:#FFE08A}.pl-col.vermelho span{background:#F9B4AE}
+.pl-col.agora.verde span{background:#22A35A}.pl-col.agora.amarelo span{background:#E0A400}.pl-col.agora.vermelho span{background:#DC3A3A}
+.pl-col.incerto span{background:repeating-linear-gradient(135deg,#D5DEEA 0 6px,#EEF2F7 6px 12px)}
+.pl-leg i.n1{background:#22A35A}.pl-leg i.n2{background:#E0A400}.pl-leg i.n3{background:#DC3A3A}
+@media (max-width:400px){.saio-lados{margin-left:0;width:100%}.saio-lados button{flex:1}.saio-linha b{font-size:.98rem}}
+.embarque.com-saio .emb-fala{display:none}
+.saio-resp{display:flex;align-items:center;gap:11px}
+.saio-resp p{margin:0}
+.saio-resp img{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:3px solid #fff;flex:none}
