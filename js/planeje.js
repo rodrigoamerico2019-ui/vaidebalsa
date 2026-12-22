@@ -31,6 +31,13 @@
   function previsto(l, d, h) {
     if (temModelo) {
       var x = modelo[l + "|" + iso(d) + "|" + h];
+      // Alta temporada: o histórico (desde 23/11/2026) só tem semanas calmas. Vale a estimativa de temporada quando ela for maior.
+      // Rever em fev/2027, quando o histórico já tiver Natal, Réveillon e janeiro.
+      if (altaTemporada(d)) {
+        var td = new Date(d); td.setHours(h, 30, 0, 0);
+        var es = window.VDB_ESTIMATIVA(l, td);
+        if (!x || x.m == null || es.valor > x.m) return { v: es.valor, lo: x && x.lo != null ? Math.min(x.lo, es.min) : es.min, hi: x && x.hi != null ? Math.max(x.hi, es.max) : es.max, n: x ? x.n : 0, temporada: true };
+      }
       if (x && x.m != null) return { v: x.m, lo: x.lo, hi: x.hi, n: x.n };
       return { v: null, aprendendo: true, n: x ? x.n : 0 };
     }
@@ -50,7 +57,7 @@
   function comFilaDeAgora(p, k, exc) {
     var f = RESTA[k];
     if (!f || exc < 30 || p.v == null) return p;
-    return { v: arred(p.v + f[0] * exc), lo: arred(Math.min(p.lo, p.v) + f[1] * exc), hi: arred(Math.max(p.hi, p.v) + f[2] * exc), n: p.n, ajustada: true };
+    return { v: arred(p.v + f[0] * exc), lo: arred(Math.min(p.lo, p.v) + f[1] * exc), hi: arred(Math.max(p.hi, p.v) + f[2] * exc), n: p.n, temporada: p.temporada, ajustada: true };
   }
   // série de 24 horas do dia n: registrado (hoje, horas que já passaram) ou previsão
   function serie(n) {
@@ -124,10 +131,9 @@
     var sSel = serie(diaSel), jan = melhorJanela(sSel, diaSel);
     var pkSel = pico(sSel.map(function (p, h) { return diaSel === 0 && h < hAgora ? { h: h, v: null } : p; }));
     var htmlDias = '<div class="pl-dias" role="tablist" aria-label="Escolha o dia">' + dias.map(function (x) {
-      var alta = temModelo && x.n > 0 && altaTemporada(x.d);   // o histórico ainda não tem temporada: nada de verde nem número seco
-      var nivel = alta && x.pico != null && x.pico < 60 ? "amarelo" : x.pico == null ? "cinza" : x.pico <= 30 ? "verde" : x.pico >= 60 ? "vermelho" : "amarelo";
+      var nivel = x.pico == null ? "cinza" : x.pico <= 30 ? "verde" : x.pico >= 60 ? "vermelho" : "amarelo";
       return '<button role="tab" data-dia="' + x.n + '" aria-selected="' + (x.n === diaSel) + '" class="pl-dia ' + nivel + '">' +
-        "<small>" + (x.n === 0 ? "Hoje" : SEMANA[x.d.getDay()]) + "</small><b>" + x.d.getDate() + "</b><i>" + emoji(x.clima) + "</i><em>" + (x.pico == null ? "aprend." : alta && x.pico < 60 ? x.pico + "+ min" : hhmm(x.pico)) + "</em></button>";
+        "<small>" + (x.n === 0 ? "Hoje" : SEMANA[x.d.getDay()]) + "</small><b>" + x.d.getDate() + "</b><i>" + emoji(x.clima) + "</i><em>" + (x.pico == null ? "aprend." : hhmm(x.pico)) + "</em></button>";
     }).join("") + "</div>";
 
     // gráfico de barras por hora (SVG), com a faixa provável de cada hora
@@ -151,7 +157,7 @@
       }
       var cls = p.reg ? "reg" : p.passado ? "passou" : "prev";
       if (diaSel === 0 && p.h === hAgora) cls += " atual";
-      if (!p.passado || p.reg) cls += !p.reg && (incerta(p) || (temModelo && diaSel > 0 && altaTemporada(dia(diaSel)))) ? "" : " " + corDe(p.v);
+      if (!p.passado || p.reg) cls += !p.reg && incerta(p) && diaSel === 0 ? "" : " " + corDe(p.v);
       svg += '<rect data-h="' + p.h + '" x="' + (x0 + 2) + '" y="' + y(p.v) + '" width="' + (bw - 4) + '" height="' + Math.max(2, H - M.b - y(p.v)) + '" rx="3" class="pl-b ' + cls + '"/>';
       if (!p.reg && !p.ref && p.lo != null && p.hi > p.lo) {
         var cxm = x0 + bw / 2;
@@ -177,7 +183,7 @@
       htmlQual = q && q.testes
         ? '<p class="pl-qual">📏 <b>Como a previsão vem acertando</b> (saindo de ' + NOMES[lado] + ", últimos 14 dias): erro médio de <b>" + Math.round(q.erro_medio) + " min</b>; a faixa acertou <b>" + Math.round(q.acerto_faixa) + "%</b> das vezes (" + q.testes + " horas testadas).</p>"
         : '<p class="pl-qual">📏 A previsão ainda está se testando: em poucos dias aparece aqui quanto ela erra.</p>';
-      if (altaTemporada(dia(diaSel))) htmlAlta = '<p class="pl-qual alerta">⚠️ Fim de ano e Carnaval costumam ter mais fila que as semanas anteriores. A previsão ainda não viu uma temporada: nestes dias a fila real pode ser bem maior.</p>';
+      if (altaTemporada(dia(diaSel))) htmlAlta = '<p class="pl-qual alerta">⚠️ Alta temporada: a previsão ainda não tem um fim de ano no histórico. Nestes dias mostramos uma estimativa de temporada, mais incerta. Confira a espera oficial antes de sair.</p>';
     }
     var htmlSete = '<div class="pl-card pl-largo"><div class="pl-cab"><h3>Planeje a travessia</h3><small>7 dias · saindo de ' + NOMES[lado] + "</small></div>" + htmlDias + htmlAlta +
       (pkSel ? '<p class="pl-pico"><b>' + hhmm(pkSel.v) + "</b> no pico · " + (pkSel.reg ? "registrado" : "previsto") + " às " + pkSel.h + "h" + (diaSel === 0 ? " · hoje" : "") +
@@ -288,7 +294,7 @@
       if (p.v == null) txt = "ainda aprendendo (" + (p.n || 0) + " casos parecidos; precisa de 5)";
       else if (p.reg) txt = "espera registrada de <b>~" + hhmm(p.v) + "</b>";
       else if (p.ref) txt = "espera estimada de <b>~" + hhmm(p.v) + "</b>";
-      else txt = "mais provável <b>~" + hhmm(p.v) + "</b>" + (faixa(p) ? ", " + faixa(p) : "") + (p.ajustada ? " · ajustada pela fila de agora · confiança baixa" : " · confiança " + confianca(p.n) + " (" + p.n + " casos)");
+      else txt = "mais provável <b>~" + hhmm(p.v) + "</b>" + (faixa(p) ? ", " + faixa(p) : "") + (p.ajustada ? " · ajustada pela fila de agora · confiança baixa" : p.temporada ? " · estimativa de temporada · confiança baixa" : " · confiança " + confianca(p.n) + " (" + p.n + " casos)");
       dica.innerHTML = "<b>" + h + "h às " + (h + 1) + "h</b> · " + txt + (w != null ? " · rajadas de " + w + " km/h" + (w >= ALERTA_VENTO ? " ⚠️" : "") : "");
     }
     var alvo = svg.querySelector(".g-alvo");
