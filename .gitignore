@@ -1,3 +1,7 @@
 # Arquivos internos ficam só no computador, em _interno/ (o Render publica tudo que está no repositório)
 _interno/
-PROJETO.md
+/PROJETO.md
+
+# Previsão da Balsa
+previsao/dados_balsa.db
+previsao/__pycache__/
