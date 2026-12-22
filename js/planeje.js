@@ -38,13 +38,27 @@
     var e = window.VDB_ESTIMATIVA(l, t);
     return { v: e.valor, lo: e.min, hi: e.max, n: null, ref: true };
   }
+  // Fila fora do normal agora: quanto do excesso (espera de agora − mediana da hora) ainda resta k horas depois.
+  // Medido em 22/12/2026 no histórico oficial: 68 horas com 30+ min de excesso, em 9 dias. [mediana, p10, p90]
+  // Sem isso, com 2h de fila a previsão dizia 30 min para a hora seguinte. Refazer a conta quando houver mais histórico.
+  var RESTA = [null, [1, .3, 1.5], [1, 0, 2], [.33, 0, 2], [0, 0, 1.88], [0, 0, 1.56], [0, 0, 1.03], [0, 0, .23]];
+  function excessoAgora() {
+    if (!temModelo || aoVivo[lado] == null) return 0;
+    var base = previsto(lado, dia(0), agoraSP().getHours());
+    return base.v == null ? 0 : aoVivo[lado] - base.v;
+  }
+  function comFilaDeAgora(p, k, exc) {
+    var f = RESTA[k];
+    if (!f || exc < 30 || p.v == null) return p;
+    return { v: arred(p.v + f[0] * exc), lo: arred(Math.min(p.lo, p.v) + f[1] * exc), hi: arred(Math.max(p.hi, p.v) + f[2] * exc), n: p.n, ajustada: true };
+  }
   // série de 24 horas do dia n: registrado (hoje, horas que já passaram) ou previsão
   function serie(n) {
-    var d = dia(n), hAgora = agoraSP().getHours(), out = [];
+    var d = dia(n), hAgora = agoraSP().getHours(), exc = excessoAgora(), out = [];
     for (var h = 0; h < 24; h++) {
       var reg = n === 0 && h <= hAgora ? registrado[lado + "|" + h] : null;
       if (n === 0 && h === hAgora && aoVivo[lado] != null) reg = aoVivo[lado];
-      var p = reg != null ? { v: reg, reg: true } : previsto(lado, d, h);
+      var p = reg != null ? { v: reg, reg: true } : comFilaDeAgora(previsto(lado, d, h), n * 24 + h - hAgora, exc);
       p.h = h; p.passado = n === 0 && h < hAgora;
       out.push(p);
     }
@@ -83,12 +97,13 @@
     var futuros = prox.slice(1).filter(function (x) { return x.p.v != null; });
     var menor = futuros.reduce(function (m, x) { return !m || x.p.v < m.p.v ? x : m; }, null);
     var a0 = prox[0].p.v, ultimo = futuros[futuros.length - 1];
-    var frase = !futuros.length ? "Ainda aprendendo o movimento destas horas"
+    var frase = futuros.length && futuros[0].p.ajustada ? "⚠️ Fila bem acima do normal: deve continuar alta nas próximas 2 horas"
+      : !futuros.length ? "Ainda aprendendo o movimento destas horas"
       : a0 != null && a0 <= 20 && menor.p.v <= 25 ? "Fila tranquila nas próximas horas"
       : a0 != null && menor.p.v < a0 - 10 ? "Fila menor a partir das " + menor.rot
       : a0 != null && ultimo.p.v > a0 + 10 ? "A fila tende a aumentar: melhor ir agora" : "Espera parecida nas próximas horas";
     var htmlProx = '<div class="pl-card"><div class="pl-cab"><h3>Próximas horas</h3><small>saindo de ' + NOMES[lado] + "</small></div>" +
-      '<p class="pl-frase">' + esc(frase) + "</p>" +
+      '<p class="pl-frase' + (frase.indexOf("⚠️") === 0 ? " alerta" : "") + '">' + esc(frase) + "</p>" +
       '<div class="pl-barras">' + prox.map(function (x, k) {
         var p = x.p;
         if (p.v == null) return '<div class="pl-col aprendendo' + (k === 0 ? " agora" : "") + '"><b>–</b><div class="pl-trilho"><span style="height:8%"></span></div><small>' + x.rot + "</small></div>";
@@ -96,7 +111,7 @@
         return '<div class="pl-col' + (k === 0 ? " agora" : "") + '"><b>' + p.v + "</b>" + f + '<div class="pl-trilho"><span style="height:' + Math.max(8, p.v / maxP * 100) + '%"></span></div><small>' + x.rot + "</small></div>";
       }).join("") + "</div>" +
       '<p class="pl-nota">' + (prox[0].p.reg ? (oficialAgora ? "Agora: espera oficial da AcquaVias." : "Agora: média de quem mediu a espera na última hora.") : "Agora: previsão (ainda sem dado nesta hora).") +
-      (temModelo ? " Próximas horas: o número mais provável e, embaixo, a faixa onde caíram 8 de cada 10 casos parecidos." : " Próximas horas: estimativa de referência, em minutos.") + "</p></div>";
+      (futuros.length && futuros[0].p.ajustada ? " Próximas horas: ajustadas pela fila de agora. Em fila alta a faixa fica larga, porque ela pode sumir ou crescer." : temModelo ? " Próximas horas: o número mais provável e, embaixo, a faixa onde caíram 8 de cada 10 casos parecidos." : " Próximas horas: estimativa de referência, em minutos.") + "</p></div>";
 
     // 2) 7 dias
     var dias = [];
@@ -107,9 +122,10 @@
     var sSel = serie(diaSel), jan = melhorJanela(sSel, diaSel);
     var pkSel = pico(sSel.map(function (p, h) { return diaSel === 0 && h < hAgora ? { h: h, v: null } : p; }));
     var htmlDias = '<div class="pl-dias" role="tablist" aria-label="Escolha o dia">' + dias.map(function (x) {
-      var nivel = x.pico == null ? "cinza" : x.pico <= 30 ? "verde" : x.pico >= 60 ? "vermelho" : "amarelo";
+      var alta = temModelo && x.n > 0 && altaTemporada(x.d);   // o histórico ainda não tem temporada: nada de verde nem número seco
+      var nivel = alta && x.pico != null && x.pico < 60 ? "amarelo" : x.pico == null ? "cinza" : x.pico <= 30 ? "verde" : x.pico >= 60 ? "vermelho" : "amarelo";
       return '<button role="tab" data-dia="' + x.n + '" aria-selected="' + (x.n === diaSel) + '" class="pl-dia ' + nivel + '">' +
-        "<small>" + (x.n === 0 ? "Hoje" : SEMANA[x.d.getDay()]) + "</small><b>" + x.d.getDate() + "</b><i>" + emoji(x.clima) + "</i><em>" + (x.pico == null ? "aprend." : hhmm(x.pico)) + "</em></button>";
+        "<small>" + (x.n === 0 ? "Hoje" : SEMANA[x.d.getDay()]) + "</small><b>" + x.d.getDate() + "</b><i>" + emoji(x.clima) + "</i><em>" + (x.pico == null ? "aprend." : alta && x.pico < 60 ? x.pico + "+ min" : hhmm(x.pico)) + "</em></button>";
     }).join("") + "</div>";
 
     // gráfico de barras por hora (SVG), com a faixa provável de cada hora
@@ -153,14 +169,14 @@
     svg += '<rect class="g-alvo" x="' + M.l + '" y="' + M.t + '" width="' + (W - M.l - M.r) + '" height="' + (H - M.t) + '" fill="transparent"/></svg>';
 
     var temReg = sSel.some(function (p) { return p.reg; }), temAprend = sSel.some(function (p) { return p.v == null; });
-    var q = qualidade[lado], htmlQual = "";
+    var q = qualidade[lado], htmlQual = "", htmlAlta = "";
     if (temModelo) {
       htmlQual = q && q.testes
         ? '<p class="pl-qual">📏 <b>Como a previsão vem acertando</b> (saindo de ' + NOMES[lado] + ", últimos 14 dias): erro médio de <b>" + Math.round(q.erro_medio) + " min</b>; a faixa acertou <b>" + Math.round(q.acerto_faixa) + "%</b> das vezes (" + q.testes + " horas testadas).</p>"
         : '<p class="pl-qual">📏 A previsão ainda está se testando: em poucos dias aparece aqui quanto ela erra.</p>';
-      if (altaTemporada(dia(diaSel))) htmlQual += '<p class="pl-qual alerta">⚠️ Fim de ano e Carnaval costumam ter mais fila que as semanas anteriores. Nestes dias a previsão pode ficar abaixo do real.</p>';
+      if (altaTemporada(dia(diaSel))) htmlAlta = '<p class="pl-qual alerta">⚠️ Fim de ano e Carnaval costumam ter mais fila que as semanas anteriores. A previsão ainda não viu uma temporada: nestes dias a fila real pode ser bem maior.</p>';
     }
-    var htmlSete = '<div class="pl-card pl-largo"><div class="pl-cab"><h3>Planeje a travessia</h3><small>7 dias · saindo de ' + NOMES[lado] + "</small></div>" + htmlDias +
+    var htmlSete = '<div class="pl-card pl-largo"><div class="pl-cab"><h3>Planeje a travessia</h3><small>7 dias · saindo de ' + NOMES[lado] + "</small></div>" + htmlDias + htmlAlta +
       (pkSel ? '<p class="pl-pico"><b>' + hhmm(pkSel.v) + "</b> no pico · " + (pkSel.reg ? "registrado" : "previsto") + " às " + pkSel.h + "h" + (diaSel === 0 ? " · hoje" : "") +
         (!pkSel.reg && !pkSel.ref && faixa(pkSel) ? " · " + faixa(pkSel) : "") + "</p>"
         : '<p class="pl-pico">Ainda aprendendo este tipo de dia: falta histórico para prever com faixa honesta.</p>') +
@@ -170,7 +186,7 @@
       (temModelo ? '<span><i class="fx"></i>faixa provável</span>' : "") + (temAprend ? '<span><i class="apr"></i>aprendendo</span>' : "") +
       '<span><i class="jan"></i>melhor janela</span><span>💨 rajadas km/h</span></div>' +
       htmlQual +
-      (jan ? '<div class="pl-melhor"><img src="img/mascote.webp" alt="" width="44" height="44" loading="lazy"><div><small>Melhor janela ' + (diaSel === 0 ? "hoje" : "no dia") + "</small><b>" + jan.h + "h – " + ((jan.h + 3) % 24) + "h</b></div><span>👍 espera de ~" + hhmm(arred(jan.soma / 3)) + "</span></div>" : "") +
+      (jan ? '<div class="pl-melhor"><img src="img/mascote.webp" alt="" width="44" height="44" loading="lazy"><div><small>Melhor janela ' + (diaSel === 0 ? "hoje" : "no dia") + "</small><b>" + jan.h + "h – " + ((jan.h + 3) % 24) + "h</b></div><span>👍 " + (htmlAlta || sSel[jan.h].ajustada ? "espera a partir de ~" : "espera de ~") + hhmm(arred(jan.soma / 3)) + "</span></div>" : "") +
       "</div>";
 
     // 3) vento — próximas horas
@@ -198,12 +214,16 @@
     var mostrar = lado === "ilhabela" ? volta.concat(ida) : ida.concat(volta);
     if (!mostrar.length) return "";
     var nivel = function (a) { return a >= 30 ? "vermelho" : a >= 10 ? "amarelo" : "verde"; };
-    var serra = ida.filter(function (t) { return t.rota === "sp" || t.rota === "sjc"; }).reduce(function (m, t) { return Math.max(m, t.atraso || 0); }, 0);
+    // a Tamoios é medida a partir de São José dos Campos; o atraso de São Paulo inclui o trânsito da capital
+    var atrasoDe = function (id) { return ida.reduce(function (m, t) { return t.rota === id ? (t.atraso || 0) : m; }, 0); };
+    var serra = atrasoDe("sjc"), capital = atrasoDe("sp"), rio = atrasoDe("bertioga");
     var saida = volta.reduce(function (m, t) { return Math.max(m, t.atraso || 0); }, 0);
     var frase = lado === "ilhabela"
       ? (saida >= 15 ? "⚠️ Trânsito pesado para chegar à balsa em Ilhabela" : "Acesso à balsa em Ilhabela sem lentidão forte")
-      : (serra >= 30 ? "⚠️ Muito movimento descendo a serra: a fila em São Sebastião tende a aumentar nas próximas 2 a 3 horas"
-        : serra >= 10 ? "Movimento moderado descendo a serra" : "Serra livre: pouca gente chegando agora");
+      : (serra >= 30 ? "⚠️ Muito movimento na Tamoios: a fila em São Sebastião tende a aumentar nas próximas 2 a 3 horas"
+        : serra >= 10 ? "Movimento moderado na Tamoios"
+        : capital >= 30 ? "Trânsito pesado saindo de São Paulo; Tamoios livre por enquanto"
+        : rio >= 20 ? "Tamoios livre; lentidão na Rio-Santos" : "Tamoios sem lentidão forte agora");
     var mais = mostrar.reduce(function (m, t) { return !m || new Date(t.lido_em) > new Date(m) ? t.lido_em : m; }, null);
     var min = mais ? Math.max(0, Math.round((Date.now() - new Date(mais).getTime()) / 60000)) : null;
     return '<div class="pl-card"><div class="pl-cab"><h3>Estradas agora</h3><small>trânsito até a balsa</small></div>' +
@@ -231,7 +251,7 @@
       if (p.v == null) txt = "ainda aprendendo (" + (p.n || 0) + " casos parecidos; precisa de 5)";
       else if (p.reg) txt = "espera registrada de <b>~" + hhmm(p.v) + "</b>";
       else if (p.ref) txt = "espera estimada de <b>~" + hhmm(p.v) + "</b>";
-      else txt = "mais provável <b>~" + hhmm(p.v) + "</b>" + (faixa(p) ? ", " + faixa(p) : "") + " · confiança " + confianca(p.n) + " (" + p.n + " casos)";
+      else txt = "mais provável <b>~" + hhmm(p.v) + "</b>" + (faixa(p) ? ", " + faixa(p) : "") + (p.ajustada ? " · ajustada pela fila de agora · confiança baixa" : " · confiança " + confianca(p.n) + " (" + p.n + " casos)");
       dica.innerHTML = "<b>" + h + "h às " + (h + 1) + "h</b> · " + txt + (w != null ? " · rajadas de " + w + " km/h" + (w >= ALERTA_VENTO ? " ⚠️" : "") : "");
     }
     var alvo = svg.querySelector(".g-alvo");
