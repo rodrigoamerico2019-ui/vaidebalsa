@@ -96,4 +96,21 @@
       nivel: valor < 20 ? "verde" : valor > 60 ? "vermelho" : "amarelo"
     };
   };
+
+  // Número oficial "parado": 1h ou mais de espera repetida sem mudar por 3 horas ou mais.
+  // Visto em 22/12/2026: a AcquaVias publicou 120 min em Ilhabela das 15h às 21h, com a pista vazia nas câmeras.
+  // horas = retorno de espera_oficial_12h (média por hora); devolve null ou { desde: "15h", horas: 5 }
+  window.VDB_PARADO = function (horas, oficial, lado) {
+    var c = lado === "ilhabela" ? "ib" : "ss", v = oficial ? oficial[c] : null;
+    if (v == null || v < 60 || !Array.isArray(horas)) return null;
+    var l = horas.map(function (d) { return { t: new Date(d.hora).getTime(), v: d[c] }; }).sort(function (a, b) { return b.t - a.t; });
+    var ini = null;
+    for (var i = 0; i < l.length; i++) {
+      if (l[i].v !== v || (ini != null && ini - l[i].t > 3600000)) break;
+      ini = l[i].t;
+    }
+    var n = ini == null ? 0 : (new Date(oficial.lido_em).getTime() - ini) / 3600000;
+    if (n < 3) return null;
+    return { horas: Math.floor(n), desde: +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(ini)) + "h" };
+  };
 })();

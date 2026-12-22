@@ -1099,3 +1099,9 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .saio-resp{display:flex;align-items:center;gap:11px}
 .saio-resp p{margin:0}
 .saio-resp img{width:52px;height:52px;border-radius:50%;object-fit:cover;object-position:top;background:#fff;border:3px solid #fff;flex:none}
+
+/* número oficial parado há horas: mostrado com ressalva, sem cor de fila */
+.emb-lado.parado{border-left-style:dashed;border-left-color:#cbd5e1}.emb-lado.parado strong{color:#e2e8f0}.emb-lado.parado span{color:#fde68a}
+.saio-resp.cinza{background:#EEF2F7;border-color:#64748B}
+.saio-resp .saio-cam{display:inline-block;margin-top:6px;color:var(--mar);font-weight:800;font-size:.9rem}
+.g-parado{margin:6px 0 0;font-size:.85rem;font-weight:600;color:#7A4B00;background:#FFF7DB;border-left:4px solid var(--sol);padding:8px 10px;border-radius:8px}
