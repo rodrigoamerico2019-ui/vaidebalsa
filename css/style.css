@@ -1105,3 +1105,6 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .saio-resp.cinza{background:#EEF2F7;border-color:#64748B}
 .saio-resp .saio-cam{display:inline-block;margin-top:6px;color:var(--mar);font-weight:800;font-size:.9rem}
 .g-parado{margin:6px 0 0;font-size:.85rem;font-weight:600;color:#7A4B00;background:#FFF7DB;border-left:4px solid var(--sol);padding:8px 10px;border-radius:8px}
+.emb-lado.parado strong{font-size:1.2rem}
+.saio-linha b{white-space:nowrap}
+.saio-linha b.fx{font-size:.84rem;letter-spacing:-.02em}

@@ -66,7 +66,8 @@
       carregarAlertasTempo(),
       api("/rest/v1/rpc/espera_tipica", { method: "POST", body: "{}" }),
       api("/rest/v1/rpc/espera_oficial_atual", { method: "POST", body: "{}" }),
-      api("/rest/v1/rpc/espera_oficial_12h", { method: "POST", body: "{}" })
+      api("/rest/v1/rpc/espera_oficial_12h", { method: "POST", body: "{}" }),
+      api("/rest/v1/rpc/transito_atual", { method: "POST", body: "{}" })
     ]).then(function (r) {
       var sem = Array.isArray(r[0]) ? r[0] : [], avisos = Array.isArray(r[1]) ? r[1] : [], tempo = r[2] || [];
       var tipicaDB = {}; (Array.isArray(r[3]) ? r[3] : []).forEach(function (t) { tipicaDB[t.lado] = t; });
@@ -75,7 +76,7 @@
       var OF = of ? { "sao-sebastiao": of.ss, ilhabela: of.ib } : {};
       window.VDB_OFICIAL = of;
       // número oficial repetido há horas: não é tratado como certo
-      function parado(l) { return of && window.VDB_PARADO ? window.VDB_PARADO(r[5], of, l) : null; }
+      function parado(l) { return of && window.VDB_PARADO ? window.VDB_PARADO(r[5], of, l, r[6]) : null; }
       function oficial(l) { return OF[l] != null ? OF[l] : null; }
       // sem dado oficial: histórico próprio (5+ medições no mesmo dia/horário) ou estimativa de referência
       function tipica(l) {
@@ -94,8 +95,10 @@
       avisos.forEach(function (a) { itens.push(item(esc((a.emoji ? a.emoji + " " : "📢 ") + a.texto), a.link, true)); });
       ["sao-sebastiao", "ilhabela"].forEach(function (l) {
         var o = oficial(l), pr = parado(l);
-        if (o != null && pr) { itens.push(item("⚠️ <b>" + NOMES[l] + ":</b> número oficial parado em " + fmtMin(o) + " desde as " + pr.desde + ". Veja as câmeras", base + "#cameras")); return; }
-        if (o != null) { itens.push(item("⏱ <b>" + NOMES[l] + ":</b> " + fmtMin(o) + " de espera <i>(AcquaVias)</i>", OFICIAL, true)); return; }
+        if (pr && !(porLado[l] && porLado[l].espera_mediana != null)) {
+          itens.push(item((pr.calmo ? "⏱ <b>" + NOMES[l] + ":</b> 20 a 30 min <i>(estimativa)</i>" : "🎥 <b>" + NOMES[l] + ":</b> veja a fila na câmera"), base + "#cameras")); return;
+        }
+        if (o != null && !pr) { itens.push(item("⏱ <b>" + NOMES[l] + ":</b> " + fmtMin(o) + " de espera <i>(AcquaVias)</i>", OFICIAL, true)); return; }
         var d = porLado[l] || { nivel: "sem-dados" }, n = NIVEL[d.nivel] || NIVEL["sem-dados"];
         var extra = d.espera_mediana != null ? " · ~" + d.espera_mediana + " min" : (FAIXA[d.nivel] ? " · " + FAIXA[d.nivel] : "");
         var quando = d.ultimo ? " (há " + minAtras(d.ultimo) + " min)" : "";
@@ -134,10 +137,10 @@
           var pr = o != null ? parado(l) : null;
           if (pr && d.espera_mediana != null) {
             valor = d.espera_mediana + " min"; nivel = nivelMin(d.espera_mediana);
-            sub = "medido na fila" + (d.ultimo ? " há " + minAtras(d.ultimo) + " min" : "") + " · AcquaVias diz " + fmtMin(o) + ", sem mudar desde as " + pr.desde;
+            sub = "medido na fila" + (d.ultimo ? " há " + minAtras(d.ultimo) + " min" : "");
           } else if (pr) {
-            valor = fmtMin(o) + "?"; nivel = "parado";
-            sub = "⚠️ AcquaVias repete este número desde as " + pr.desde + ". Pode estar errado: veja a câmera";
+            valor = pr.calmo ? "20–30 min" : "Veja a câmera"; nivel = pr.calmo ? "tipico amarelo" : "parado";
+            sub = pr.calmo ? "estimativa · confira na câmera →" : "sem número confiável agora";
           } else if (o != null) {
             valor = fmtMin(o); nivel = nivelMin(o);
             sub = "AcquaVias · há " + minAtras(of.lido_em) + " min" + (d.espera_mediana != null ? " · na fila: " + d.espera_mediana + " min" : "");
@@ -149,9 +152,9 @@
             var t = tipica(l); valor = t ? t.texto : "Sem dados"; nivel = t ? "tipico " + t.nivel : "sem-dados";
             sub = t ? esc(t.nota) : "";
           }
-          niveis[l] = { nivel: nivel.replace("tipico ", ""), valor: valor, parado: nivel === "parado" ? pr : null };
+          niveis[l] = { nivel: nivel.replace("tipico ", ""), valor: valor, parado: pr && d.espera_mediana == null ? pr : null };
           el.className = "emb-lado " + nivel;
-          el.setAttribute("href", nivel === "parado" ? "#cameras" : "#fila");
+          el.setAttribute("href", niveis[l].parado ? "#cameras" : "#fila");
           el.querySelector("strong").textContent = valor;
           el.querySelector("span").innerHTML = sub;
         });
@@ -161,7 +164,7 @@
           var ss = niveis["sao-sebastiao"], ib = niveis.ilhabela, frase;
           if (ss.parado || ib.parado) {
             var lp = ib.parado ? "ilhabela" : "sao-sebastiao";
-            frase = "O número oficial de " + NOMES[lp] + " não muda desde as " + niveis[lp].parado.desde + ". Olhe a câmera antes de decidir!";
+            frase = niveis[lp].parado.calmo ? "Em " + NOMES[lp] + ", calculo de 20 a 30 min. Dá uma olhada na câmera antes de sair!" : "Dá uma olhada na câmera de " + NOMES[lp] + " antes de sair!";
           } else if (ss.nivel === "vermelho" || ib.nivel === "vermelho") {
             var lc = ss.nivel === "vermelho" ? "sao-sebastiao" : "ilhabela";
             frase = "Eita! A fila em " + NOMES[lc] + " está longa (" + niveis[lc].valor + "). Se der, espere um pouco ou agende no Hora Marcada.";
@@ -174,7 +177,7 @@
           fala.textContent = (nome ? nome + ": " : "") + frase;
         }
         emb.querySelector(".emb-fonte").innerHTML = of
-          ? 'Espera oficial · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">AcquaVias →</a>'
+          ? (niveis["sao-sebastiao"].parado || niveis.ilhabela.parado ? 'Espera oficial e estimativa' : 'Espera oficial') + ' · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">AcquaVias →</a>'
           : (base2.length ? "Medido por quem está na fila" : "Estimativa para agora") +
             ' · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">espera oficial →</a>';
       }

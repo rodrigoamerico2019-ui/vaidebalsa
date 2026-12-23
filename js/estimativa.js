@@ -100,7 +100,9 @@
   // Número oficial "parado": 1h ou mais de espera repetida sem mudar por 3 horas ou mais.
   // Visto em 22/12/2026: a AcquaVias publicou 120 min em Ilhabela das 15h às 21h, com a pista vazia nas câmeras.
   // horas = retorno de espera_oficial_12h (média por hora); devolve null ou { desde: "15h", horas: 5 }
-  window.VDB_PARADO = function (horas, oficial, lado) {
+  // O número parado não aparece no site. No lugar: "20 a 30 min" (estimativa) se o Google, lido há até 75 min, não mostra
+  // lentidão forte no acesso à balsa (calmo = true); sem essa confirmação, só "Veja a câmera", sem número.
+  window.VDB_PARADO = function (horas, oficial, lado, transito) {
     var c = lado === "ilhabela" ? "ib" : "ss", v = oficial ? oficial[c] : null;
     if (v == null || v < 60 || !Array.isArray(horas)) return null;
     var l = horas.map(function (d) { return { t: new Date(d.hora).getTime(), v: d[c] }; }).sort(function (a, b) { return b.t - a.t; });
@@ -111,6 +113,21 @@
     }
     var n = ini == null ? 0 : (new Date(oficial.lido_em).getTime() - ini) / 3600000;
     if (n < 3) return null;
-    return { horas: Math.floor(n), desde: +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(ini)) + "h" };
+    var g = (Array.isArray(transito) ? transito : []).filter(function (t) { return t.rota === (lado === "ilhabela" ? "ilhabela" : "ss-perto"); })[0];
+    var calmo = !!g && g.atraso != null && g.atraso < 15 && Date.now() - new Date(g.lido_em).getTime() < 75 * 60000;
+    return { calmo: calmo, horas: Math.floor(n), desde: +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(ini)) + "h" };
+  };
+  // Horas travadas no histórico: 3 ou mais horas seguidas com a mesma espera de 1h ou mais. Devolve { ms da hora: true }.
+  window.VDB_TRAVADAS = function (horas, lado) {
+    var c = lado === "ilhabela" ? "ib" : "ss", fora = {}, seq = [];
+    var l = (Array.isArray(horas) ? horas : []).map(function (d) { return { t: new Date(d.hora).getTime(), v: d[c] }; }).sort(function (a, b) { return a.t - b.t; });
+    function fecha() { if (seq.length >= 3 && seq[0].v >= 60) seq.forEach(function (x) { fora[x.t] = true; }); seq = []; }
+    l.forEach(function (x) {
+      var u = seq[seq.length - 1];
+      if (u && (u.v !== x.v || x.t - u.t > 3600000)) fecha();
+      if (x.v != null) seq.push(x);
+    });
+    fecha();
+    return fora;
   };
 })();

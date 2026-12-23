@@ -44,15 +44,15 @@
       }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
     }
     function kDe(hora) { return Math.round((new Date(hora).getTime() - inicio) / HORA); }
-    return Promise.all([rpc("espera_oficial_12h"), rpc("espera_12h"), rpc("espera_oficial_atual")]).then(function (r) {
-      var at = Array.isArray(r[2]) ? r[2][0] : null;
-      parados = SERIES.map(function (s) { var p = at && window.VDB_PARADO ? window.VDB_PARADO(r[0], at, s.lado) : null; return p ? s.nome + " (desde as " + p.desde + ")" : null; }).filter(Boolean);
+    return Promise.all([rpc("espera_oficial_12h"), rpc("espera_12h")]).then(function (r) {
+      var trav = {}; SERIES.forEach(function (s) { trav[s.lado] = window.VDB_TRAVADAS ? window.VDB_TRAVADAS(r[0], s.lado) : {}; });
+      parados = SERIES.filter(function (s) { return Object.keys(trav[s.lado]).length; }).map(function (s) { return s.nome; });
       var mapa = {};
       // 1) espera oficial publicada pela AcquaVias (lida a cada 10 min): base do gráfico
       (Array.isArray(r[0]) ? r[0] : []).forEach(function (d) {
         var k = kDe(d.hora);
         [["sao-sebastiao", d.ss], ["ilhabela", d.ib]].forEach(function (l) {
-          if (l[1] != null) mapa[l[0] + "|" + k] = { lado: l[0], k: k, minutos: l[1], medidas: 0, relatos: 0, oficial: true };
+          if (l[1] != null && !trav[l[0]][new Date(d.hora).getTime()]) mapa[l[0] + "|" + k] = { lado: l[0], k: k, minutos: l[1], medidas: 0, relatos: 0, oficial: true };
         });
       });
       // 2) esperas medidas e fotos de quem está na fila: completam as horas sem dado oficial
@@ -88,7 +88,7 @@
     // agora (dentro da última faixa)
     var kAgora = (Date.now() - inicio) / HORA;
     svg += '<line x1="' + x(kAgora) + '" x2="' + x(kAgora) + '" y1="' + M.t + '" y2="' + (H - M.b) + '" class="g-agora"/>';
-    svg += '<text x="' + (x(kAgora) - 4) + '" y="' + (M.t + 10) + '" class="g-eixo" text-anchor="end">agora</text>';
+    svg += '<text x="' + (x(kAgora) - 4) + '" y="' + (H - M.b - 6) + '" class="g-eixo" text-anchor="end">agora</text>';
 
     // séries
     var rotulos = [];
@@ -96,14 +96,15 @@
       var ps = pontos.filter(function (d) { return d.lado === s.lado; }).sort(function (a, b) { return a.k - b.k; });
       if (!ps.length) return;
       if (ps.length > 1) {
-        svg += '<polyline fill="none" stroke="' + s.cor + '"' + (s.traco ? ' stroke-dasharray="' + s.traco + '"' : "") + ' stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' +
-          ps.map(function (d) { return x(d.k + .5) + "," + y(d.minutos); }).join(" ") + '"/>';
+        var tr = [[]]; ps.forEach(function (d, i) { if (i && d.k - ps[i - 1].k > 1) tr.push([]); tr[tr.length - 1].push(d); });
+        tr.forEach(function (ps) { svg += '<polyline fill="none" stroke="' + s.cor + '"' + (s.traco ? ' stroke-dasharray="' + s.traco + '"' : "") + ' stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" points="' +
+          ps.map(function (d) { return x(d.k + .5) + "," + y(d.minutos); }).join(" ") + '"/>'; });
       }
       ps.forEach(function (d) {
         svg += '<circle cx="' + x(d.k + .5) + '" cy="' + y(d.minutos) + '" r="4" fill="' + s.cor + '" stroke="#fff" stroke-width="2"/>';
       });
-      var ult = ps[ps.length - 1];
-      rotulos.push({ y: y(ult.minutos), x: x(ult.k + .5), txt: (W < 520 ? s.nome.replace("São Sebastião", "S. Sebastião") : s.nome) + " · " + ult.minutos + " min" });
+      var ult = ps[ps.length - 1], velho = ult.k < JANELA - 2;
+      rotulos.push({ y: y(ult.minutos), x: x(ult.k + .5), txt: (W < 520 ? s.nome.replace("São Sebastião", "S. Sebastião") : s.nome) + (velho ? "" : " · " + ult.minutos + " min") });
     });
     rotulos.sort(function (a, b) { return a.y - b.y; });
     for (var i = 1; i < rotulos.length; i++) if (rotulos[i].y - rotulos[i - 1].y < 16) rotulos[i].y = rotulos[i - 1].y + 16;
@@ -119,7 +120,7 @@
     var aviso = !pontos.length
       ? '<p class="g-vazio">Ainda sem dados nas últimas 12 horas. O gráfico usa a <b>espera oficial da AcquaVias</b> e as <b>esperas medidas</b> e <b>fotos da fila</b> enviadas por quem está lá.</p>'
       : '<p class="g-fonte">Fonte: ' + (oficiais ? 'espera oficial publicada pela <a href="https://acquavias.com.br/" target="_blank" rel="noopener">AcquaVias</a>, média por hora' : "esperas medidas e fotos de quem está na fila") + ".</p>" +
-        (parados.length ? '<p class="g-parado">⚠️ Número oficial sem mudar há horas em ' + esc(parados.join(" e ")) + '. Pode estar desatualizado: <a href="#cameras">confira nas câmeras</a>.</p>' : "");
+        (parados.length ? '<p class="g-parado">Algumas horas de ' + esc(parados.join(" e ")) + ' ficaram de fora porque o dado oficial travou. <a href="#cameras">Confira nas câmeras</a>.</p>' : "");
 
     var linhas = pontos.slice().sort(function (a, b) { return a.k - b.k || a.lado.localeCompare(b.lado); }).map(function (d) {
       return "<tr><td>" + rotH(d.k) + "h</td><td>" + (d.lado === "ilhabela" ? "Ilhabela" : "São Sebastião") + "</td><td>" + d.minutos + " min</td><td>" + (d.oficial ? "AcquaVias" : "Medições e fotos") + "</td></tr>";
