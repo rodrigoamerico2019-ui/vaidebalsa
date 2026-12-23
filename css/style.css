@@ -436,6 +436,7 @@ a.parceiro:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(10,44,82
 
 /* ===== Mapas do Waze + gráfico do dia ===== */
 .mapas-waze{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.mapas-waze.um{grid-template-columns:1fr}
 .mapa-waze{margin:0;background:#fff;border-radius:var(--raio);overflow:hidden;box-shadow:var(--sombra)}
 .mapa-waze figcaption{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:12px 16px}
 .mapa-waze figcaption b{font:800 1rem var(--titulo);color:var(--oceano)}

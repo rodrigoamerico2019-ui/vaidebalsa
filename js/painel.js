@@ -44,7 +44,7 @@
     b.addEventListener("click", function () {
       document.querySelectorAll(".abas button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
       document.querySelectorAll("[data-painel]").forEach(function (p) { p.hidden = p.dataset.painel !== b.dataset.aba; });
-      ({ parceiros: carregarParceiros, utilidade: carregarParceiros, avisos: carregarAvisos, mural: carregarMural, relatorio: carregarRelatorio })[b.dataset.aba]();
+      ({ parceiros: carregarParceiros, utilidade: carregarParceiros, avisos: carregarAvisos, mural: carregarMural, relatorio: carregarRelatorio, cameras: carregarCameras })[b.dataset.aba]();
     });
   });
   document.querySelectorAll("dialog [data-fechar]").forEach(function (b) { b.addEventListener("click", function () { b.closest("dialog").close(); }); });
@@ -278,6 +278,47 @@
     });
   }
   $("#rel-dias").addEventListener("change", carregarRelatorio);
+
+  // ---------- motor das câmeras (teste interno) ----------
+  var FILA = ["🟢 Sem fila", "🟡 Fila curta", "🟠 Fila média", "🔴 Fila longa"];
+  var VEREDITO = { certo: "✅ acertou", "para-mais": "⬆️ exagerou", "para-menos": "⬇️ viu menos" };
+  function nivelTxt(n) { return n == null ? "–" : FILA[n]; }
+  function carregarCameras() {
+    var box = $("#motor-cameras");
+    Promise.all([db.rpc("cameras_relatorio", { p_horas: 24 }), db.rpc("cameras_resumo")]).then(function (rs) {
+      var err = rs[0].error || rs[1].error;
+      if (err) { box.innerHTML = '<div class="vazio-pn">' + (/find the function|schema cache/i.test(err.message) ? "Falta rodar o SQL 015 no Supabase." : "Erro: " + esc(err.message)) + "</div>"; return; }
+      var linhas = rs[0].data, s = rs[1].data[0];
+      var custo = (s.tokens_in * 0.10 + s.tokens_out * 0.50) / 1e6;   // Claude Haiku 5.5, US$ por milhão de tokens
+      var agora = ["sao-sebastiao", "ilhabela"].map(function (l) {
+        var u = linhas.find(function (x) { return x.lado === l; });
+        if (!u) return '<div class="item"><div class="txt"><strong>' + LADOS[l] + "</strong><small>Sem leitura nas últimas 24 h.</small></div></div>";
+        var min = Math.round((Date.now() - new Date(u.lido_em)) / 6e4);
+        return '<div class="item"><div class="txt"><strong>' + LADOS[l] + ": " + nivelTxt(u.nivel) + "</strong><small>há " + min + " min · " +
+          (u.nivel == null ? "fotos sem condição de leitura" : u.parados + " parados na câmera com mais fila" + (u.sai ? ", e a fila continua fora da foto" : "")) +
+          " · oficial: " + (u.oficial == null ? "–" : u.oficial + " min") + '</small> <a href="./#cameras" target="_blank" rel="noopener">abrir câmeras ↗</a></div>' +
+          '<div class="acoes">' + (u.veredito ? '<span class="chip">' + VEREDITO[u.veredito] + "</span>" : min < 15 && u.nivel != null ?
+            ["certo", "para-mais", "para-menos"].map(function (v) { return '<button class="btn sec" data-cam-ver="' + v + '" data-cam-id="' + u.pedido_id + '">' + VEREDITO[v] + "</button>"; }).join("") : "") + "</div></div>";
+      }).join("");
+      box.innerHTML = '<div class="lista">' + agora + "</div>" +
+        '<p class="msg">' + (s.ligado ? "Ligado" : "Desligado") + " · 24 h: " + s.pedidos_24h + " leituras, " + s.erros_24h + " com erro, US$ " + custo.toFixed(2).replace(".", ",") +
+        " · Você conferiu " + s.conferidas + " e a IA acertou " + s.certas + ".</p>" + (s.ultimo_erro ? '<p class="msg erro">Último erro: ' + esc(s.ultimo_erro) + "</p>" : "") +
+        (linhas.length ? '<div style="overflow-x:auto;margin-top:12px"><table class="rel"><thead><tr><th>Hora</th><th>Lado</th><th>Leitura</th><th>Confirmado (3 leituras)</th><th>Oficial</th><th>Medido na fila</th><th>Aviso</th></tr></thead><tbody>' +
+          linhas.map(function (x) {
+            return "<tr><td>" + new Date(x.lido_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + "</td><td>" + LADOS[x.lado] + "</td><td>" + nivelTxt(x.nivel) +
+              "</td><td>" + nivelTxt(x.confirmado) + "</td><td>" + (x.oficial == null ? "–" : x.oficial + " min") + "</td><td>" + (x.medida == null ? "–" : x.medida + " min") + "</td><td>" + esc(x.alerta || "") + "</td></tr>";
+          }).join("") + "</tbody></table></div>" : "");
+    });
+  }
+  $("#recarregar-cameras").addEventListener("click", carregarCameras);
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-cam-ver]"); if (!b) return;
+    b.disabled = true;
+    db.rpc("cameras_conferir", { p_pedido: +b.dataset.camId, p_veredito: b.dataset.camVer }).then(function (r) {
+      if (r.error) alert(/leitura_antiga/.test(r.error.message) ? "Essa leitura já tem mais de 15 minutos. Toque em Atualizar." : "Erro: " + r.error.message);
+      carregarCameras();
+    });
+  });
 
   iniciar();
 })();

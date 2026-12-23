@@ -101,6 +101,7 @@
       <button data-aba="avisos" aria-pressed="false">Avisos</button>
       <button data-aba="mural" aria-pressed="false">Mural</button>
       <button data-aba="relatorio" aria-pressed="false">Relatório</button>
+      <button data-aba="cameras" aria-pressed="false">Motor das câmeras</button>
     </div>
 
     <div data-painel="parceiros">
@@ -119,6 +120,11 @@
     <div data-painel="mural" hidden>
       <div class="pn-cab"><h2>Mural (últimos 7 dias)</h2><button class="btn sec" id="recarregar-mural">Atualizar</button></div>
       <div class="lista" id="lista-mural"></div>
+    </div>
+    <div data-painel="cameras" hidden>
+      <div class="pn-cab"><h2>Motor das câmeras (em teste)</h2><button class="btn sec" id="recarregar-cameras">Atualizar</button></div>
+      <p class="lead" style="margin:0 0 12px">Só você vê esta aba. Abra a câmera, compare com a leitura da IA e marque se ela acertou.</p>
+      <div id="motor-cameras"></div>
     </div>
     <div data-painel="relatorio" hidden>
       <div class="pn-cab"><h2>Cliques nos parceiros</h2>
@@ -204,6 +210,6 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="js/config.js?v=14"></script>
-<script src="js/painel.js?v=3"></script>
+<script src="js/painel.js?v=4"></script>
 </body>
 </html>
