@@ -105,7 +105,24 @@
   // horas = retorno de espera_oficial_12h (média por hora); cameras = retorno de fila_cameras (SQL 016)
   // devolve null ou { desde: "15h", horas: 5, nivel: 0 a 3 ou null, faixa: [min, max] ou null }
   function horaSP(t) { return +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(t)) % 24; }
+  // TESTE de um dia (pedido em 23/12/2026): até essa data, inclusive, a nossa estimativa pelas câmeras é o número principal,
+  // mesmo sem o oficial travar. Desliga sozinho à meia-noite; para repetir, trocar a data.
+  var TESTE_ATE = "2026-12-23";
+  function emTeste() { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date()) <= TESTE_ATE; }
   window.VDB_PARADO = function (horas, oficial, lado, cameras) {
+    var pr = travado(horas, oficial, lado, cameras);
+    if (pr || !oficial || !emTeste()) return pr;
+    var nivel = nivelCamera(lado, cameras), v = oficial[lado === "ilhabela" ? "ib" : "ss"];
+    if (nivel == null || v == null) return null;
+    var f = window.VDB_FAIXA_CAMERA(nivel, oficial.balsas);
+    if (nivel === 3 && v > f[1]) return null;   // fila longa pode seguir além da imagem: vale o oficial, que é maior
+    return { teste: true, nivel: nivel, faixa: f };
+  };
+  function nivelCamera(lado, cameras) {
+    var cam = (Array.isArray(cameras) ? cameras : []).filter(function (x) { return x.lado === lado && Date.now() - new Date(x.lido_em).getTime() < 30 * 60000; })[0];
+    return cam && cam.nivel != null ? cam.nivel : null;
+  }
+  function travado(horas, oficial, lado, cameras) {
     var c = lado === "ilhabela" ? "ib" : "ss", v = oficial ? oficial[c] : null;
     if (v == null || v < 60 || !Array.isArray(horas)) return null;
     if (v === 60 && oficial.balsas != null && oficial.balsas <= 2) return null;   // madrugada: 1 ou 2 balsas, 60 min fixo é normal
@@ -117,10 +134,9 @@
     }
     var n = ini == null ? 0 : (new Date(oficial.lido_em).getTime() - ini) / 3600000;
     if (n < 3) return null;
-    var cam = (Array.isArray(cameras) ? cameras : []).filter(function (x) { return x.lado === lado && Date.now() - new Date(x.lido_em).getTime() < 30 * 60000; })[0];
-    var nivel = cam && cam.nivel != null ? cam.nivel : null;
+    var nivel = nivelCamera(lado, cameras);
     return { nivel: nivel, faixa: nivel == null ? null : window.VDB_FAIXA_CAMERA(nivel, oficial.balsas), horas: Math.floor(n), desde: horaSP(ini) + "h" };
-  };
+  }
   // Tempo aproximado [mín, máx] pelo nível da fila nas câmeras e pelas balsas em operação.
   // Base de 23/12/2026: 38 min medidos em São Sebastião às 7h42, com 10 balsas (fila longa vista às 8h03). Com 1 ou 2
   // balsas, a espera oficial típica é 60 min. São faixas iniciais: ajustar com mais medições (aba do motor no painel).

@@ -123,7 +123,7 @@
         var f = !p.reg && p.lo != null ? '<i class="pl-fx">' + p.lo + "–" + p.hi + "</i>" : "";
         return '<div class="pl-col ' + (incerta(p) ? "incerto" : corDe(p.v)) + (k === 0 ? " agora" : "") + '"><b>' + p.v + "</b>" + f + '<div class="pl-trilho"><span style="height:' + Math.max(8, p.v / maxP * 100) + '%"></span></div><small>' + x.rot + "</small></div>";
       }).join("") + "</div>" +
-      '<p class="pl-nota">' + (semBalsa ? "Sem previsão enquanto a travessia estiver parada." : parado[lado] ? "Agora: " + (parado[lado].faixa ? "tempo aproximado pelas câmeras, porque" : "sem número, porque") + " o dado oficial está travado. A câmera é a referência." : prox[0].p.reg ? (oficialAgora && !medidoAgora[lado] ? "Agora: espera oficial da AcquaVias." : "Agora: média de quem mediu a espera na última hora.") : "Agora: previsão (ainda sem dado nesta hora).") +
+      '<p class="pl-nota">' + (semBalsa ? "Sem previsão enquanto a travessia estiver parada." : parado[lado] && parado[lado].teste ? "Agora: estimativa Vai de Balsa, pelo tamanho da fila nas câmeras." : parado[lado] ? "Agora: " + (parado[lado].faixa ? "tempo aproximado pelas câmeras, porque" : "sem número, porque") + " o dado oficial está travado. A câmera é a referência." : prox[0].p.reg ? (oficialAgora && !medidoAgora[lado] ? "Agora: espera oficial da AcquaVias." : "Agora: média de quem mediu a espera na última hora.") : "Agora: previsão (ainda sem dado nesta hora).") +
       (semBalsa ? "" : futuros.length && futuros[0].p.ajustada ? " Próximas horas: ajustadas pela fila de agora. Em fila alta a faixa fica larga, porque ela pode sumir ou crescer." : temModelo ? " Próximas horas: o número mais provável e, embaixo, a faixa onde caíram 8 de cada 10 casos parecidos." : " Próximas horas: estimativa de referência, em minutos.") + "</p></div>";
 
     desenharSaio(prox);
@@ -266,7 +266,7 @@
       if (par.faixa) {
         cor = par.nivel <= 1 ? "verde" : par.nivel === 2 ? "amarelo" : "vermelho";
         t = ["Sem fila agora", "Fila pequena agora", "Fila média agora", "Fila longa agora"][par.nivel];
-        sub = "Cerca de " + par.faixa.join(" a ") + " min de espera, pelas câmeras.";
+        sub = "Cerca de " + par.faixa.join(" a ") + " min de espera. Estimativa Vai de Balsa, pelas câmeras.";
       }
       else { cor = "cinza"; t = "Olhe a câmera antes de sair"; sub = "Não há um número confiável da fila agora. A câmera mostra como está."; }
     }

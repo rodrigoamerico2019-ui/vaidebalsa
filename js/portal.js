@@ -100,7 +100,7 @@
       else ["sao-sebastiao", "ilhabela"].forEach(function (l) {
         var o = oficial(l), pr = parado(l);
         if (pr && !(porLado[l] && porLado[l].espera_mediana != null)) {
-          itens.push(item((pr.faixa ? "⏱ <b>" + NOMES[l] + ":</b> " + faixa(pr) + " <i>(pelas câmeras)</i>" : "🎥 <b>" + NOMES[l] + ":</b> veja a fila na câmera"), base + "#cameras")); return;
+          itens.push(item((pr.faixa ? "⏱ <b>" + NOMES[l] + ":</b> " + faixa(pr) + " <i>(estimativa Vai de Balsa" + (pr.teste ? "; AcquaVias: " + fmtMin(o) : "") + ")</i>" : "🎥 <b>" + NOMES[l] + ":</b> veja a fila na câmera"), base + "#cameras")); return;
         }
         if (o != null && !pr) { itens.push(item("⏱ <b>" + NOMES[l] + ":</b> " + fmtMin(o) + " de espera <i>(AcquaVias)</i>", OFICIAL, true)); return; }
         var d = porLado[l] || { nivel: "sem-dados" }, n = NIVEL[d.nivel] || NIVEL["sem-dados"];
@@ -147,7 +147,7 @@
             sub = "medido na fila" + (d.ultimo ? " há " + minAtras(d.ultimo) + " min" : "");
           } else if (pr) {
             valor = pr.faixa ? faixa(pr) : "Veja a câmera"; nivel = pr.faixa ? "tipico " + nivelMin(pr.faixa[1]) : "parado";
-            sub = pr.faixa ? "aproximado, pelas câmeras →" : "sem número confiável agora";
+            sub = pr.faixa ? "<b>nossa estimativa</b>" + (pr.teste ? "AcquaVias: " + fmtMin(o) : "pelas câmeras →") : "sem número confiável agora";
           } else if (o != null) {
             valor = fmtMin(o); nivel = nivelMin(o);
             sub = "AcquaVias · há " + minAtras(of.lido_em) + " min" + (d.espera_mediana != null ? " · na fila: " + d.espera_mediana + " min" : "");
@@ -186,7 +186,7 @@
           fala.textContent = (nome ? nome + ": " : "") + frase;
         }
         emb.querySelector(".emb-fonte").innerHTML = of
-          ? (niveis["sao-sebastiao"].parado || niveis.ilhabela.parado ? 'Espera oficial e estimativa' : 'Espera oficial') + ' · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">AcquaVias →</a>'
+          ? (niveis["sao-sebastiao"].parado && niveis.ilhabela.parado ? 'Estimativa Vai de Balsa' : niveis["sao-sebastiao"].parado || niveis.ilhabela.parado ? 'Espera oficial e estimativa' : 'Espera oficial') + ' · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">AcquaVias →</a>'
           : (base2.length ? "Medido por quem está na fila" : "Estimativa para agora") +
             ' · <a href="' + esc(OFICIAL) + '" target="_blank" rel="noopener">espera oficial →</a>';
       }
