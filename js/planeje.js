@@ -13,7 +13,7 @@
   var ALERTA_VENTO = 40;               // km/h — rajadas a partir daqui merecem atenção
   var lado = "sao-sebastiao", diaSel = 0;
   var oficialAgora = false, vento = {}, clima = {}, registrado = {}, aoVivo = {}, GW = 720, GL = 30, GR = 6;
-  var parado = {}, medidoAgora = {}, modelo = {}, temModelo = false, qualidade = {}, transito = [];
+  var parado = {}, medidoAgora = {}, modelo = {}, temModelo = false, qualidade = {}, transito = [], semBalsa = false;
   try { lado = localStorage.getItem("vdb-planeje-lado") || lado; } catch (e) {}
   if (!NOMES[lado]) lado = "sao-sebastiao";
 
@@ -65,8 +65,10 @@
     for (var h = 0; h < 24; h++) {
       var reg = n === 0 && h <= hAgora ? registrado[lado + "|" + h] : null;
       if (n === 0 && h === hAgora && aoVivo[lado] != null) reg = aoVivo[lado];
-      if (n === 0 && h === hAgora && parado[lado]) {   // número oficial travado: estimativa de 20 a 30 min ou nenhum número
-        out.push(parado[lado].calmo ? { v: 25, lo: 20, hi: 30, est: true, h: h } : { v: null, est: true, h: h }); continue;
+      if (semBalsa && n === 0 && h >= hAgora && h <= hAgora + 4) { out.push({ v: null, h: h }); continue; }   // travessia parada: sem tempo
+      if (n === 0 && h === hAgora && parado[lado]) {   // número oficial travado: tempo aproximado pelas câmeras ou nenhum número
+        var fx = parado[lado].faixa;
+        out.push(fx ? { v: arred((fx[0] + fx[1]) / 2), lo: fx[0], hi: fx[1], est: true, h: h } : { v: null, est: true, h: h }); continue;
       }
       var p = reg != null ? { v: reg, reg: true } : comFilaDeAgora(previsto(lado, d, h), n * 24 + h - hAgora, exc);
       p.h = h; p.passado = n === 0 && h < hAgora;
@@ -107,7 +109,7 @@
     var futuros = prox.slice(1).filter(function (x) { return x.p.v != null; });
     var menor = futuros.reduce(function (m, x) { return !m || x.p.v < m.p.v ? x : m; }, null);
     var a0 = prox[0].p.v, ultimo = futuros[futuros.length - 1];
-    var frase = parado[lado] ? (parado[lado].calmo ? "Estimativa de 20 a 30 min agora: confira na câmera" : "Sem número confiável agora: veja a câmera")
+    var frase = semBalsa ? "Travessia parada agora: confira com a AcquaVias antes de sair" : parado[lado] ? (parado[lado].faixa ? "Cerca de " + parado[lado].faixa.join(" a ") + " min agora, pelas câmeras" : "Sem número confiável agora: veja a câmera")
       : futuros.length && futuros[0].p.ajustada ? "⚠️ Fila bem acima do normal: deve continuar alta nas próximas 2 horas"
       : !futuros.length ? "Ainda aprendendo o movimento destas horas"
       : a0 != null && a0 <= 20 && menor.p.v <= 25 ? "Fila tranquila nas próximas horas"
@@ -121,8 +123,8 @@
         var f = !p.reg && p.lo != null ? '<i class="pl-fx">' + p.lo + "–" + p.hi + "</i>" : "";
         return '<div class="pl-col ' + (incerta(p) ? "incerto" : corDe(p.v)) + (k === 0 ? " agora" : "") + '"><b>' + p.v + "</b>" + f + '<div class="pl-trilho"><span style="height:' + Math.max(8, p.v / maxP * 100) + '%"></span></div><small>' + x.rot + "</small></div>";
       }).join("") + "</div>" +
-      '<p class="pl-nota">' + (parado[lado] ? "Agora: " + (parado[lado].calmo ? "estimativa nossa, porque" : "sem número, porque") + " o dado oficial está travado. A câmera é a referência." : prox[0].p.reg ? (oficialAgora && !medidoAgora[lado] ? "Agora: espera oficial da AcquaVias." : "Agora: média de quem mediu a espera na última hora.") : "Agora: previsão (ainda sem dado nesta hora).") +
-      (futuros.length && futuros[0].p.ajustada ? " Próximas horas: ajustadas pela fila de agora. Em fila alta a faixa fica larga, porque ela pode sumir ou crescer." : temModelo ? " Próximas horas: o número mais provável e, embaixo, a faixa onde caíram 8 de cada 10 casos parecidos." : " Próximas horas: estimativa de referência, em minutos.") + "</p></div>";
+      '<p class="pl-nota">' + (semBalsa ? "Sem previsão enquanto a travessia estiver parada." : parado[lado] ? "Agora: " + (parado[lado].faixa ? "tempo aproximado pelas câmeras, porque" : "sem número, porque") + " o dado oficial está travado. A câmera é a referência." : prox[0].p.reg ? (oficialAgora && !medidoAgora[lado] ? "Agora: espera oficial da AcquaVias." : "Agora: média de quem mediu a espera na última hora.") : "Agora: previsão (ainda sem dado nesta hora).") +
+      (semBalsa ? "" : futuros.length && futuros[0].p.ajustada ? " Próximas horas: ajustadas pela fila de agora. Em fila alta a faixa fica larga, porque ela pode sumir ou crescer." : temModelo ? " Próximas horas: o número mais provável e, embaixo, a faixa onde caíram 8 de cada 10 casos parecidos." : " Próximas horas: estimativa de referência, em minutos.") + "</p></div>";
 
     desenharSaio(prox);
 
@@ -255,13 +257,17 @@
     var el = document.getElementById("saio");
     if (!el) return;
     var agoraV = prox[0].p.v, fut = prox.slice(1).filter(function (x) { return x.p.v != null; });
-    if (!temModelo || !fut.length || (!parado[lado] && (agoraV == null || !prox[0].p.reg))) { el.hidden = true; el.parentNode.classList.remove("com-saio"); return; }
+    if (semBalsa || !temModelo || !fut.length || (!parado[lado] && (agoraV == null || !prox[0].p.reg))) { el.hidden = true; el.parentNode.classList.remove("com-saio"); return; }
     var melhor = fut.reduce(function (m, x) { return !m || x.p.v < m.p.v ? x : m; }, null);
     var pior = fut.reduce(function (m, x) { return !m || x.p.v > m.p.v ? x : m; }, null);
     var t, sub, cor;
     var par = parado[lado];
     if (par) {
-      if (par.calmo) { cor = "verde"; t = "Parece boa hora para ir"; sub = "Estimativa de 20 a 30 min agora. Confira a fila na câmera antes de sair."; }
+      if (par.faixa) {
+        cor = par.nivel <= 1 ? "verde" : par.nivel === 2 ? "amarelo" : "vermelho";
+        t = ["Sem fila agora", "Fila pequena agora", "Fila média agora", "Fila longa agora"][par.nivel];
+        sub = "Cerca de " + par.faixa.join(" a ") + " min de espera, pelas câmeras.";
+      }
       else { cor = "cinza"; t = "Olhe a câmera antes de sair"; sub = "Não há um número confiável da fila agora. A câmera mostra como está."; }
     }
     else if (fut[0].p.ajustada) { cor = "vermelho"; t = "Se puder, espere"; sub = "Fila bem acima do normal. Costuma seguir alta por umas 2 horas; depois pode cair, mas ainda é incerto."; }
@@ -278,7 +284,7 @@
       '<div class="saio-resp ' + cor + '"><img src="img/mascote.webp" alt="" width="52" height="52"><p><strong>' + esc(t) + "</strong><span>" + esc(sub) + "</span>" + (par ? '<a class="saio-cam" href="#cameras">Ver as câmeras ao vivo →</a>' : "") + "</p></div>" +
       '<ol class="saio-linha">' + prox.map(function (x, k) {
         var p = x.p;
-        if (k === 0 && par) return par.calmo ? '<li class="verde"><small>' + x.rot + "</small><b class='fx'>20–30′</b></li>" : '<li class="incerto"><small>' + x.rot + "</small><b>🎥</b></li>";
+        if (k === 0 && par) return par.faixa ? '<li class="' + (par.nivel <= 1 ? "verde" : par.nivel === 2 ? "amarelo" : "vermelho") + '"><small>' + x.rot + "</small><b class='fx'>" + par.faixa.join("–") + "′</b></li>" : '<li class="incerto"><small>' + x.rot + "</small><b>🎥</b></li>";
         if (p.v == null) return '<li class="apr"><small>' + x.rot + "</small><b>–</b></li>";
         return '<li class="' + (incerta(p) ? "incerto" : corDe(p.v)) + '"><small>' + x.rot + "</small><b>" + (incerta(p) ? "~" : "") + hhmm(p.v).replace(" min", "′") + "</b></li>";
       }).join("") + "</ol>" +
@@ -321,10 +327,14 @@
   }
   function horaSP(ms) { return +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(ms)); }
   function diaSP(ms) { return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date(ms)); }
+  function avisosAtivos() {
+    return fetch(cfg.supabaseUrl + "/rest/v1/avisos?select=texto&limit=6", { headers: { apikey: cfg.supabaseAnonKey } })
+      .then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+  }
   function carregarProprios() {
     if (!cfg.supabaseUrl) return Promise.resolve();
     return Promise.all([api("espera_12h"), api("semaforo_atual"), api("espera_oficial_12h"), api("espera_oficial_atual"),
-                        api("previsao_semana"), api("previsao_qualidade_atual"), api("transito_atual")]).then(function (r) {
+                        api("previsao_semana"), api("previsao_qualidade_atual"), api("transito_atual"), api("fila_cameras"), avisosAtivos()]).then(function (r) {
       registrado = {}; aoVivo = {}; parado = {}; medidoAgora = {}; oficialAgora = false;
       var hoje = iso(agoraSP());
       (Array.isArray(r[0]) ? r[0] : []).forEach(function (d) {
@@ -340,11 +350,12 @@
         if (d.ib != null && !tIB[tt]) registrado["ilhabela|" + horaSP(tt)] = d.ib;
       });
       var o = Array.isArray(r[3]) && r[3][0] ? r[3][0] : null;
+      semBalsa = !!window.VDB_TRAVESSIA_PARADA && window.VDB_TRAVESSIA_PARADA(o, r[8]);
       // oficial parado há horas: vale quem mediu na fila; sem medição, o número travado não aparece
       var medido = { "sao-sebastiao": aoVivo["sao-sebastiao"], ilhabela: aoVivo.ilhabela };
       if (o) { if (o.ss != null) aoVivo["sao-sebastiao"] = o.ss; if (o.ib != null) aoVivo.ilhabela = o.ib; oficialAgora = true; }
       Object.keys(NOMES).forEach(function (l) {
-        var pr = o && window.VDB_PARADO ? window.VDB_PARADO(r[2], o, l, r[6]) : null;
+        var pr = o && window.VDB_PARADO ? window.VDB_PARADO(r[2], o, l, r[7]) : null;
         if (!pr) return;
         if (medido[l] != null) { aoVivo[l] = medido[l]; medidoAgora[l] = true; } else { parado[l] = pr; delete aoVivo[l]; }
       });

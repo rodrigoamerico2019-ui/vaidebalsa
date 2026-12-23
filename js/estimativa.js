@@ -99,12 +99,16 @@
 
   // Número oficial "parado": 1h ou mais de espera repetida sem mudar por 3 horas ou mais.
   // Visto em 22/12/2026: a AcquaVias publicou 120 min em Ilhabela das 15h às 21h, com a pista vazia nas câmeras.
-  // horas = retorno de espera_oficial_12h (média por hora); devolve null ou { desde: "15h", horas: 5 }
-  // O número parado não aparece no site. No lugar: "20 a 30 min" (estimativa) se o Google, lido há até 75 min, não mostra
-  // lentidão forte no acesso à balsa (calmo = true); sem essa confirmação, só "Veja a câmera", sem número.
-  window.VDB_PARADO = function (horas, oficial, lado, transito) {
+  // O número parado não aparece no site. No lugar vai o tempo aproximado pelas câmeras (VDB_FAIXA_CAMERA);
+  // sem leitura confirmada das câmeras, só "Veja a câmera", sem número. O Google não entra aqui: em 23/12/2026
+  // ele marcou +2 e +5 min com fila longa nos dois lados.
+  // horas = retorno de espera_oficial_12h (média por hora); cameras = retorno de fila_cameras (SQL 016)
+  // devolve null ou { desde: "15h", horas: 5, nivel: 0 a 3 ou null, faixa: [min, max] ou null }
+  function horaSP(t) { return +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(t)) % 24; }
+  window.VDB_PARADO = function (horas, oficial, lado, cameras) {
     var c = lado === "ilhabela" ? "ib" : "ss", v = oficial ? oficial[c] : null;
     if (v == null || v < 60 || !Array.isArray(horas)) return null;
+    if (v === 60 && oficial.balsas != null && oficial.balsas <= 2) return null;   // madrugada: 1 ou 2 balsas, 60 min fixo é normal
     var l = horas.map(function (d) { return { t: new Date(d.hora).getTime(), v: d[c] }; }).sort(function (a, b) { return b.t - a.t; });
     var ini = null;
     for (var i = 0; i < l.length; i++) {
@@ -113,15 +117,33 @@
     }
     var n = ini == null ? 0 : (new Date(oficial.lido_em).getTime() - ini) / 3600000;
     if (n < 3) return null;
-    var g = (Array.isArray(transito) ? transito : []).filter(function (t) { return t.rota === (lado === "ilhabela" ? "ilhabela" : "ss-perto"); })[0];
-    var calmo = !!g && g.atraso != null && g.atraso < 15 && Date.now() - new Date(g.lido_em).getTime() < 75 * 60000;
-    return { calmo: calmo, horas: Math.floor(n), desde: +new Intl.DateTimeFormat("pt-BR", { hour: "numeric", hour12: false, timeZone: "America/Sao_Paulo" }).format(new Date(ini)) + "h" };
+    var cam = (Array.isArray(cameras) ? cameras : []).filter(function (x) { return x.lado === lado && Date.now() - new Date(x.lido_em).getTime() < 30 * 60000; })[0];
+    var nivel = cam && cam.nivel != null ? cam.nivel : null;
+    return { nivel: nivel, faixa: nivel == null ? null : window.VDB_FAIXA_CAMERA(nivel, oficial.balsas), horas: Math.floor(n), desde: horaSP(ini) + "h" };
+  };
+  // Tempo aproximado [mín, máx] pelo nível da fila nas câmeras e pelas balsas em operação.
+  // Base de 23/12/2026: 38 min medidos em São Sebastião às 7h42, com 10 balsas (fila longa vista às 8h03). Com 1 ou 2
+  // balsas, a espera oficial típica é 60 min. São faixas iniciais: ajustar com mais medições (aba do motor no painel).
+  window.VDB_FAIXA_CAMERA = function (nivel, balsas) {
+    var t = balsas != null && balsas <= 2 ? [[30, 60], [45, 60], [60, 90], [90, 120]]
+      : balsas != null && balsas <= 4 ? [[20, 30], [30, 45], [45, 60], [60, 90]]
+      : [[20, 30], [20, 40], [30, 45], [40, 60]];
+    return t[Math.max(0, Math.min(3, nivel))];
+  };
+  // Travessia parada: 0 balsas no dado oficial ou aviso do painel dizendo que parou. Nesse caso o site não mostra tempo.
+  window.VDB_TRAVESSIA_PARADA = function (oficial, avisos) {
+    if (oficial && oficial.balsas === 0) return true;
+    return (Array.isArray(avisos) ? avisos : []).some(function (a) {
+      var t = String(a.texto || "").toLowerCase();
+      return /(balsas?|travessia)[^.!]{0,40}(parad|paralisad|suspens|interrompid)|(parad|paralisa|suspens|interrup)[^.!]{0,25}(balsa|travessia)/.test(t) &&
+        !/(não|nao|sem |voltou|voltaram|normaliz|retom|exemplo)/.test(t);
+    });
   };
   // Horas travadas no histórico: 3 ou mais horas seguidas com a mesma espera de 1h ou mais. Devolve { ms da hora: true }.
   window.VDB_TRAVADAS = function (horas, lado) {
     var c = lado === "ilhabela" ? "ib" : "ss", fora = {}, seq = [];
     var l = (Array.isArray(horas) ? horas : []).map(function (d) { return { t: new Date(d.hora).getTime(), v: d[c] }; }).sort(function (a, b) { return a.t - b.t; });
-    function fecha() { if (seq.length >= 3 && seq[0].v >= 60) seq.forEach(function (x) { fora[x.t] = true; }); seq = []; }
+    function fecha() { if (seq.length >= 3 && seq[0].v >= 60) seq.forEach(function (x) { if (x.v !== 60 || horaSP(x.t) >= 6) fora[x.t] = true; }); seq = []; }   // 60 fixo de madrugada é normal
     l.forEach(function (x) {
       var u = seq[seq.length - 1];
       if (u && (u.v !== x.v || x.t - u.t > 3600000)) fecha();
