@@ -807,7 +807,7 @@ a.bf-item:hover{color:var(--sol);text-decoration:underline}
 /* câmeras dentro da seção da fila, logo abaixo do semáforo */
 .cams-fila{margin:22px 0 26px}
 .cams-cab{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
-.cams-cab h3{font:900 italic 1.3rem var(--titulo);color:var(--oceano)}
+.cams-cab h3,.cams-cab h2{margin:0;font:900 italic 1.3rem var(--titulo);color:var(--oceano)}
 .cams-cab small{display:block;color:var(--suave);font-size:.85rem;margin-top:2px}
 
 .btn-jogo{text-decoration:none;display:inline-flex;align-items:center;gap:6px}
@@ -1111,3 +1111,7 @@ dialog.lc-zoom::backdrop{background:rgba(4,12,24,.94)}
 .saio-linha b.fx{font-size:.84rem;letter-spacing:-.02em}
 /* estimativa própria no cartão de embarque */
 .emb-lado span b{display:block;color:#fde68a;font-weight:700}
+.hero-int .emb-int{margin:18px 0 0}
+.conteudo > .cams-fila{margin-top:0;padding-top:72px}
+a.cams-acao{text-decoration:none}
+#titulo em{white-space:nowrap}

@@ -161,7 +161,7 @@
           }
           niveis[l] = { nivel: nivel.replace("tipico ", ""), valor: valor, parado: !semBalsa && pr && d.espera_mediana == null ? pr : null };
           el.className = "emb-lado " + nivel;
-          el.setAttribute("href", niveis[l].parado ? "#cameras" : "#fila");
+          el.setAttribute("href", niveis[l].parado || !naInicial ? "#cameras" : "#fila");
           el.querySelector("strong").textContent = valor;
           el.querySelector("span").innerHTML = sub;
         });
