@@ -218,6 +218,14 @@
     ligar(sSel);
   }
 
+  // segunda opinião quando o número oficial está parado: lentidão medida pelo Google no acesso à balsa.
+  // É trânsito, não tempo de fila: não entra na previsão nem substitui a espera.
+  function googlePerto() {
+    var t = transito.filter(function (x) { return x.rota === (lado === "ilhabela" ? "ilhabela" : "ss-perto"); })[0];
+    if (!t || t.atraso == null || Date.now() - new Date(t.lido_em).getTime() > 45 * 60000) return "";
+    return t.atraso >= 15 ? " O Google também mostra lentidão no acesso à balsa: +" + hhmm(t.atraso) + "."
+      : t.atraso >= 1 ? " No Google, o acesso à balsa tem só " + t.atraso + " min de lentidão." : " No Google, o acesso à balsa está sem lentidão.";
+  }
   // trânsito agora nas estradas de acesso (Google Routes, SQL 013) — só o "agora", sem histórico
   function htmlTransito() {
     var ida = transito.filter(function (t) { return t.sentido === "ida"; }), volta = transito.filter(function (t) { return t.sentido === "volta"; });
@@ -259,7 +267,7 @@
     var par = parado[lado];
     if (par) {
       cor = "cinza"; t = "Olhe a câmera antes de decidir";
-      sub = "O número oficial está em " + hhmm(agoraV) + " sem mudar desde as " + par.desde + " e pode estar errado.";
+      sub = "O número oficial está em " + hhmm(agoraV) + " sem mudar desde as " + par.desde + " e pode estar errado." + googlePerto();
     }
     else if (fut[0].p.ajustada) { cor = "vermelho"; t = "Se puder, espere"; sub = "Fila bem acima do normal. Costuma seguir alta por umas 2 horas; depois pode cair, mas ainda é incerto."; }
     else if (melhor.p.v <= agoraV - 15) { cor = "amarelo"; t = "Vale esperar até as " + melhor.rot; sub = "A fila costuma cair para cerca de " + hhmm(melhor.p.v) + " nesse horário."; }
