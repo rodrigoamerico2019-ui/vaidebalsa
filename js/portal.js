@@ -63,7 +63,8 @@
     Promise.all([
       api("/rest/v1/rpc/semaforo_atual", { method: "POST", body: "{}" }),
       api("/rest/v1/avisos?select=texto,emoji,link&order=ordem.asc,inicio.desc&limit=6"),
-      carregarAlertasTempo(),
+      // o clima não pode segurar o tempo de espera: passou de 2,5 s, segue sem ele e entra na próxima atualização
+      Promise.race([carregarAlertasTempo(), new Promise(function (ok) { setTimeout(function () { ok([]); }, 2500); })]),
       api("/rest/v1/rpc/espera_tipica", { method: "POST", body: "{}" }),
       api("/rest/v1/rpc/espera_oficial_atual", { method: "POST", body: "{}" }),
       api("/rest/v1/rpc/espera_oficial_12h", { method: "POST", body: "{}" }),
@@ -77,6 +78,8 @@
       window.VDB_OFICIAL = of;
       // número oficial repetido há horas: não é tratado como certo
       function parado(l) { return of && window.VDB_PARADO ? window.VDB_PARADO(r[5], of, l, r[6]) : null; }
+      // oficial baixo e câmeras com fila longa: o número continua, com o aviso junto (quem mediu na fila vale mais)
+      function filaLonga(l) { return !!of && !!window.VDB_AVISO_FILA && !(porLado[l] && porLado[l].espera_mediana != null) && window.VDB_AVISO_FILA(r[5], of, l, r[6], avisos); }
       // travessia parada: nenhum tempo de espera em lugar nenhum
       var semBalsa = !!window.VDB_TRAVESSIA_PARADA && window.VDB_TRAVESSIA_PARADA(of, avisos);
       function faixa(pr) { return pr.faixa[0] + "–" + pr.faixa[1] + " min"; }
@@ -102,7 +105,7 @@
         if (pr && !(porLado[l] && porLado[l].espera_mediana != null)) {
           itens.push(item((pr.faixa ? "⏱ <b>" + NOMES[l] + ":</b> " + faixa(pr) + " <i>(estimativa Vai de Balsa" + (pr.teste ? "; AcquaVias: " + fmtMin(o) : "") + ")</i>" : "🎥 <b>" + NOMES[l] + ":</b> veja a fila na câmera"), base + "#cameras")); return;
         }
-        if (o != null && !pr) { itens.push(item("⏱ <b>" + NOMES[l] + ":</b> " + fmtMin(o) + " de espera <i>(AcquaVias)</i>", OFICIAL, true)); return; }
+        if (o != null && !pr) { itens.push(item("⏱ <b>" + NOMES[l] + ":</b> " + fmtMin(o) + " de espera <i>(AcquaVias" + (filaLonga(l) ? "; câmeras: fila longa" : "") + ")</i>", filaLonga(l) ? base + "#cameras" : OFICIAL, !filaLonga(l))); return; }
         var d = porLado[l] || { nivel: "sem-dados" }, n = NIVEL[d.nivel] || NIVEL["sem-dados"];
         var extra = d.espera_mediana != null ? " · ~" + d.espera_mediana + " min" : (FAIXA[d.nivel] ? " · " + FAIXA[d.nivel] : "");
         var quando = d.ultimo ? " (há " + minAtras(d.ultimo) + " min)" : "";
@@ -135,7 +138,7 @@
         ["sao-sebastiao", "ilhabela"].forEach(function (l) {
           var d = porLado[l] || { nivel: "sem-dados", relatos: 0, medidas: 0 };
           var el = emb.querySelector('[data-lado="' + l + '"]');
-          var o = oficial(l), valor, sub, nivel = d.nivel;
+          var o = oficial(l), valor, sub, nivel = d.nivel, longa = false;
           var partes = [];
           if (d.medidas) partes.push(d.medidas + (d.medidas === 1 ? " medição" : " medições"));
           if (d.relatos) partes.push(d.relatos + (d.relatos === 1 ? " foto" : " fotos"));
@@ -151,6 +154,7 @@
           } else if (o != null) {
             valor = fmtMin(o); nivel = nivelMin(o);
             sub = "AcquaVias · há " + minAtras(of.lido_em) + " min" + (d.espera_mediana != null ? " · na fila: " + d.espera_mediana + " min" : "");
+            if (filaLonga(l)) { longa = true; nivel = "amarelo"; sub = "<b>câmeras: fila longa</b>" + sub; }
           } else if (d.espera_mediana != null || FAIXA[d.nivel]) {
             valor = d.espera_mediana != null ? d.espera_mediana + " min" : FAIXA[d.nivel];
             sub = partes.join(" · ") + (d.ultimo ? " · há " + minAtras(d.ultimo) + " min" : "");
@@ -159,9 +163,9 @@
             var t = tipica(l); valor = t ? t.texto : "Sem dados"; nivel = t ? "tipico " + t.nivel : "sem-dados";
             sub = t ? esc(t.nota) : "";
           }
-          niveis[l] = { nivel: nivel.replace("tipico ", ""), valor: valor, parado: !semBalsa && pr && d.espera_mediana == null ? pr : null };
+          niveis[l] = { nivel: nivel.replace("tipico ", ""), valor: valor, longa: longa, parado: !semBalsa && pr && d.espera_mediana == null ? pr : null };
           el.className = "emb-lado " + nivel;
-          el.setAttribute("href", niveis[l].parado || !naInicial ? "#cameras" : "#fila");
+          el.setAttribute("href", niveis[l].parado || longa || !naInicial ? "#cameras" : "#fila");
           el.querySelector("strong").textContent = valor;
           el.querySelector("span").innerHTML = sub;
         });
@@ -174,6 +178,8 @@
           } else if (ss.parado || ib.parado) {
             var lp = ib.parado ? "ilhabela" : "sao-sebastiao";
             frase = niveis[lp].parado.faixa ? "Em " + NOMES[lp] + ", calculo de " + niveis[lp].parado.faixa.join(" a ") + " min pelas câmeras. Dá uma olhada antes de sair!" : "Dá uma olhada na câmera de " + NOMES[lp] + " antes de sair!";
+          } else if (ss.longa || ib.longa) {
+            frase = "As câmeras mostram fila longa em " + (ss.longa && ib.longa ? "São Sebastião e Ilhabela" : NOMES[ss.longa ? "sao-sebastiao" : "ilhabela"]) + ". Dá uma olhada antes de sair!";
           } else if (ss.nivel === "vermelho" || ib.nivel === "vermelho") {
             var lc = ss.nivel === "vermelho" ? "sao-sebastiao" : "ilhabela";
             frase = "Eita! A fila em " + NOMES[lc] + " está longa (" + niveis[lc].valor + "). Se der, espere um pouco ou agende no Hora Marcada.";

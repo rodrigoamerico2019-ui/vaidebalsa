@@ -146,6 +146,15 @@
       : [[20, 30], [20, 40], [30, 45], [40, 60]];
     return t[Math.max(0, Math.min(3, nivel))];
   };
+  // Aviso "as câmeras mostram fila longa" ao lado do número oficial, quando ele está abaixo de 40 min e as câmeras confirmam
+  // fila longa. O oficial continua sendo o número principal. Visto em 23/12/2026: em Ilhabela as câmeras confirmaram a fila
+  // às 9h15 e o oficial só saiu de 30 min às 11h30. Só das 6h às 19h: à noite a leitura ainda não foi conferida.
+  window.VDB_AVISO_FILA = function (horas, oficial, lado, cameras, avisos) {
+    var v = oficial ? oficial[lado === "ilhabela" ? "ib" : "ss"] : null, h = horaSP(Date.now());
+    if (v == null || v >= 40 || h < 6 || h >= 19) return false;
+    if (window.VDB_TRAVESSIA_PARADA(oficial, avisos) || window.VDB_PARADO(horas, oficial, lado, cameras)) return false;
+    return nivelCamera(lado, cameras) === 3;
+  };
   // Travessia parada: 0 balsas no dado oficial ou aviso do painel dizendo que parou. Nesse caso o site não mostra tempo.
   window.VDB_TRAVESSIA_PARADA = function (oficial, avisos) {
     if (oficial && oficial.balsas === 0) return true;
