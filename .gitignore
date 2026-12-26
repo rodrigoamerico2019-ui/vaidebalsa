@@ -5,3 +5,6 @@ _interno/
 # Previsão da Balsa
 previsao/dados_balsa.db
 previsao/__pycache__/
+
+# Filmagens originais: têm rostos e placas, nunca publicar
+Videos jogos/

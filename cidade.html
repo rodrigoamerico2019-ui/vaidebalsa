@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Ilhabela 3D (beta) | VAIDEBALSA</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#071c36">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Montserrat:ital,wght@0,800;0,900;1,900&display=swap">
+<link rel="stylesheet" href="css/jogo3d.css?v=4">
+<link rel="stylesheet" href="css/cidade.css?v=1">
+</head>
+<body>
+<main id="palco">
+  <canvas id="tela" aria-label="Ilhabela em 3D"></canvas>
+  <div id="etqs" aria-hidden="true"></div>
+  <div id="carrega"><b class="marca">VAIDE<i>BALSA</i></b><span></span><p>Desenhando Ilhabela…</p></div>
+
+  <section id="menu" hidden><div class="mc">
+    <a class="marca" href="./" aria-label="Voltar ao VAIDEBALSA">← VAIDE<i>BALSA</i></a>
+    <h1>Ilhabela <em>3D</em></h1>
+    <p>Saia da balsa, dirija pelas ruas de verdade, pare no comércio e termine o dia na praia. <b class="beta">Versão beta</b></p>
+    <div class="modos">
+      <button class="modo" id="j-ir" type="button"><b>Sair da balsa</b><span>De carro, com o roteiro de um dia de praia.</span><small id="rec"></small></button>
+      <button class="modo az" id="j-praia" type="button"><b>Ir direto à praia</b><span>Comece ao lado da areia do Perequê.</span></button>
+    </div>
+    <p class="dica">📱 Jogue com o celular deitado</p>
+    <div class="lin"><span>Você</span><div class="seg" id="g-eu"></div></div>
+    <div class="lin"><span>Começar</span><div class="seg" id="g-hora"><button type="button" data-v="6.2" aria-pressed="false">Amanhecer</button><button type="button" data-v="9" aria-pressed="true">Manhã</button><button type="button" data-v="17.6" aria-pressed="false">Pôr do sol</button><button type="button" data-v="20.5" aria-pressed="false">Noite</button></div></div>
+    <details class="mais"><summary>Mais opções</summary>
+    <div class="lin"><span>Seu carro</span><div class="seg" id="g-car"><button type="button" data-v="hatch" aria-pressed="true">Hatch</button><button type="button" data-v="seda" aria-pressed="false">Sedã</button><button type="button" data-v="suv" aria-pressed="false">SUV</button><button type="button" data-v="picape" aria-pressed="false">Picape</button></div></div>
+    <div class="lin"><span>Cor</span><div class="seg" id="g-cor"><button type="button" data-v="0xb01219" style="--c:#c4161e" aria-label="Vermelho" aria-pressed="true"></button><button type="button" data-v="0xf2f3f4" style="--c:#f2f3f4" aria-label="Branco" aria-pressed="false"></button><button type="button" data-v="0xb9bec4" style="--c:#a9aeb4" aria-label="Prata" aria-pressed="false"></button><button type="button" data-v="0x15171a" style="--c:#15171a" aria-label="Preto" aria-pressed="false"></button><button type="button" data-v="0x1d4d98" style="--c:#1d4d98" aria-label="Azul" aria-pressed="false"></button></div></div>
+    <p class="recp cred">Ruas, prédios e comércios: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relevo: Terrain Tiles (AWS). Pessoas: Microsoft Rocketbox (MIT). Chão: Poly Haven (CC0). Fachadas, interiores e veículos ilustrativos.</p>
+    </details>
+    <p class="alerta">Motorista: jogue só com o carro parado e desligado.</p>
+  </div></section>
+
+  <div id="hud" hidden>
+    <div class="topo">
+      <div class="missao"><b id="obj-t"></b><div id="obj-s"></div><button id="b-ir" type="button">Me leve até lá</button></div>
+      <div class="dir">
+        <div class="bts"><button class="ic" id="b-mapa" type="button" aria-label="Escolher destino">📍</button><button class="ic" id="b-tempo" type="button" aria-label="Passagem do tempo"><i id="hi">☀️</i> <b id="hora" class="hr">09:00</b></button><button class="ic" id="b-real" type="button" aria-label="Ver a rua real no Google Street View">📷 Rua real</button><button class="ic" id="b-cam" type="button" aria-label="Trocar a câmera">🎥</button><button class="ic" id="b-buz" type="button" aria-label="Buzina">📣</button><button class="ic" id="b-pausa" type="button" aria-label="Pausar">⏸</button></div>
+        <div class="num"><span id="vel"></span><span>★ <b id="pts">0</b></span><span>🐚 <b id="conchas">0</b></span></div>
+        <canvas id="mapa" width="300" height="300" role="button" aria-label="Mapa: toque para escolher o destino"></canvas>
+        <span id="dist" hidden></span><span id="rua"></span>
+      </div>
+    </div>
+    <div id="aviso" role="status"></div><div id="ganhos" aria-hidden="true"></div>
+    <div class="cts" id="p-mot">
+      <div class="par"><button class="cb" id="m-esq" type="button" aria-label="Virar à esquerda">◀</button><button class="cb" id="m-dir" type="button" aria-label="Virar à direita">▶</button></div>
+      <div class="par" style="align-items:flex-end"><button class="cb re" id="m-re" type="button">FREIA<br>RÉ</button><button class="cb gas" id="m-gas" type="button">ACELERA</button></div>
+    </div>
+    <div class="cts" id="p-pe" hidden>
+      <div id="joy" role="application" aria-label="Andar"><div id="joy-b"></div></div>
+      <button class="cb" id="m-corre" type="button">CORRE</button>
+    </div>
+    <div class="acaoL"><button id="b-acao" type="button" hidden></button></div>
+    <div id="rotas" hidden><div><b>Para onde?</b><button id="rt-x" type="button" aria-label="Fechar">✕</button></div><div id="rt-l">
+      <button type="button" data-k="praia">🏖️ Praia</button><button type="button" data-k="mercado">🛒 Mercado</button><button type="button" data-k="farmacia">💊 Farmácia</button><button type="button" data-k="restaurante">🍽️ Restaurante</button><button type="button" data-k="moda">👙 Moda praia</button><button type="button" data-k="padaria,sorvete">☕ Café</button><button type="button" data-k="pousada">🛏️ Pousada</button><button type="button" data-k="balsa">⛴️ Balsa</button></div></div>
+  </div>
+
+  <section id="loja" hidden aria-label="Comércio"><div id="lj-foto"></div>
+    <div class="lj"><div class="ljt"><div><h2 id="lj-n"></h2><p id="lj-s"></p></div><span>🐚 <b id="lj-c"></b></span></div><div id="lj-l"></div><p id="lj-m" role="status"></p><p id="lj-anu" hidden>Este espaço pode ter a fachada, as fotos e os produtos do seu negócio.</p><button class="b sol" id="lj-x" type="button">Voltar para a rua</button></div>
+  </section>
+
+  <div class="cx" id="gira" hidden><div><svg viewBox="0 0 120 90" aria-hidden="true"><rect class="cel" x="42" y="12" width="36" height="66" rx="6"/><path d="M96 24a44 44 0 0 1 0 42m0 0l-9-5m9 5l5-9"/></svg><h2>Vire o celular</h2><p class="recp">Com a tela deitada você vê melhor a rua.</p><button class="b" id="g-pe" type="button">Jogar em pé mesmo</button></div></div>
+  <div class="cx" id="pausa" hidden><div><h2>Pausado</h2><button class="b sol" id="b-volta" type="button">Continuar</button><button class="b" id="b-solta" type="button">Voltar para a rua mais próxima</button><button class="b" id="b-som" type="button">🔊 Som ligado</button><button class="b" id="b-zera" type="button">Zerar pontos</button><button class="b" id="b-menu" type="button">Sair para o menu</button><p class="recp">Computador: WASD ou setas, E entra e sai, Espaço freio de mão, Shift corre, C câmera, M destinos. Arraste para olhar.</p></div></div>
+</main>
+<script type="module" src="js/cidade.min.js?v=1"></script>
+</body>
+</html>

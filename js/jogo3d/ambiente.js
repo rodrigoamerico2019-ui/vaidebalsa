@@ -49,7 +49,7 @@ export function criaAmbiente(cena, renderer, leve) {
   for (let r = 0; r <= NR; r++) { const R = r === 0 ? 0 : 1.2 * Math.pow(5600 / 1.2, r / NR); for (let a = 0; a <= NA; a++) { const g = a / NA * Math.PI * 2; pos.push(Math.cos(g) * R, 0, Math.sin(g) * R); } }
   for (let r = 0; r < NR; r++) for (let a = 0; a < NA; a++) { const i = r * (NA + 1) + a; idx.push(i, i + 1, i + NA + 1, i + 1, i + NA + 2, i + NA + 1); }
   const gm = new THREE.BufferGeometry(); gm.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); gm.setIndex(idx);
-  const um = Object.assign({ cen: { value: new THREE.Vector2() }, nm: { value: texNormais(256) }, fundo: { value: new THREE.Color() }, raso: { value: new THREE.Color() }, mar: { value: 0.3 }, nev: { value: new THREE.Color() }, nd: { value: new THREE.Vector2() }, costa: { value: new THREE.Vector2(0, 1000) }, fSol: { value: 1 } }, u);
+  const um = Object.assign({ cen: { value: new THREE.Vector2() }, nm: { value: texNormais(256) }, fundo: { value: new THREE.Color() }, raso: { value: new THREE.Color() }, mar: { value: 0.3 }, nev: { value: new THREE.Color() }, nd: { value: new THREE.Vector2() }, costa: { value: new THREE.Vector2(0, 1000) }, fSol: { value: 1 }, tSD: { value: null }, oSD: { value: V(0, 0, 0) } }, u);
   const ONDA = `uniform float t2;`;
   const mar = new THREE.Mesh(gm, new THREE.ShaderMaterial({
     uniforms: um,
@@ -58,7 +58,7 @@ export function criaAmbiente(cena, renderer, leve) {
       void main(){vec2 p=position.xz+cen;float R=length(position.xz);float k=mar*(1.-smoothstep(120.,520.,R));
         float y=on(p,vec2(.8,.6),21.,.16,1.5)+on(p,vec2(-.5,.86),12.5,.09,2.1)+on(p,vec2(.98,-.2),7.3,.05,2.8)+on(p,vec2(.2,-.98),4.1,.025,3.7);
         cr=y*k;w=vec3(p.x,y*k,p.y);gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-    fragmentShader: `varying vec3 w;varying float cr;uniform sampler2D nm;uniform vec3 fundo,raso,nev;uniform float mar,fSol;uniform vec2 nd,costa;${CEU}
+    fragmentShader: `varying vec3 w;varying float cr;uniform sampler2D nm,tSD;uniform vec3 fundo,raso,nev,oSD;uniform float mar,fSol;uniform vec2 nd,costa;${CEU}
       void main(){vec3 vv=cameraPosition-w;float D=length(vv);vec3 v=vv/D;
         vec2 a=texture2D(nm,w.xz*.047+t*vec2(.010,.014)).xy*2.-1.,b=texture2D(nm,w.xz*.16+t*vec2(-.026,.018)).xy*2.-1.,c=texture2D(nm,w.zx*.0085+t*vec2(.0035,-.003)).xy*2.-1.,e=texture2D(nm,w.xz*.55+t*vec2(.05,-.04)).xy*2.-1.;
         float lod=1./(1.+D*.0045);
@@ -66,13 +66,13 @@ export function criaAmbiente(cena, renderer, leve) {
         vec3 n=normalize(vec3(s.x*.62,1.,s.y*.62));
         float nv=max(dot(n,v),0.);float F=.02+.98*pow(1.-nv,5.);F=min(F,.86);
         vec3 r=reflect(-v,n);r.y=abs(r.y)+.02;vec3 sk=ceuBase(normalize(r));
-        float rs=1.-smoothstep(0.,95.,min(abs(w.z-costa.x),abs(w.z-costa.y)));
+        float rs=1.-smoothstep(0.,95.,min(abs(w.z-costa.x),abs(w.z-costa.y)));float sd=-99.;if(oSD.z>0.){vec2 us=(w.xz-oSD.xy)*oSD.z;if(us.x>0.&&us.x<1.&&us.y>0.&&us.y<1.)sd=texture2D(tSD,us).r*127.5-64.;rs=1.-smoothstep(2.,62.,-sd);}
         vec3 ag=mix(fundo,raso,clamp(.22+.5*rs+cr*1.5+(c.x+a.y)*.18+pow(max(v.y,0.),1.4)*.32,0.,1.));
         ag*=.62+.5*max(solDir.y,.15);
         vec3 h=normalize(solDir+v);float sp=pow(max(dot(n,h),0.),380.)*3.2+pow(max(dot(n,h),0.),70.)*.10;
         vec3 col=mix(ag,sk,F)+corSol*sp*fSol*.5;
         float esp=smoothstep(.62,.95,mar)*smoothstep(.55,.85,a.x*b.y*3.+cr*2.2);col=mix(col,vec3(.85,.9,.92),esp*.45*lod);
-        float f=smoothstep(nd.x,nd.y,D);col=mix(col,nev,f*.92);
+        if(sd>-26.){float nz=a.x*b.y*2.+c.x,q=sd*.42+t*.55+nz*1.1,lin=smoothstep(.80,.99,sin(q)*.5+.5)*smoothstep(-24.,-5.,sd)*(.45+.55*smoothstep(-.3,.4,b.x+a.y));lin=max(lin,smoothstep(-2.6+nz*1.5,-.2,sd+sin(t*.8+w.x*.05)*1.1)*.85);col=mix(col,vec3(.92,.96,.97)*(.25+.75*clamp(fSol*.33,0.,1.)),clamp(lin,0.,1.)*.8);col=mix(col,raso*1.25*(.3+.7*clamp(fSol*.33,0.,1.)),smoothstep(-16.,0.,sd)*.35);}float f=nd.x<0.?1.-exp(-nd.x*nd.x*D*D):smoothstep(nd.x,nd.y,D);col=mix(col,nev,f*.92);
         gl_FragColor=vec4(col,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -110,6 +110,14 @@ export function criaAmbiente(cena, renderer, leve) {
       chuva.visible = nome === "chuva";
       const mk = domo.clone(); mk.material = pleno; { const ra = renderer.getRenderTarget(); renderer.setRenderTarget(rtC); renderer.render(cq, kq); renderer.setRenderTarget(ra); domo.material = ceuLeve; } cenaEnv.clear(); cenaEnv.add(mk); if (env) env.dispose(); env = pm.fromScene(cenaEnv, 0.02, 1, 6000); cena.environment = env.texture; cena.environmentIntensity = nome === "noite" ? 0.8 : 0.75;
     },
+    // hora livre: cores já misturadas (usado pela cidade, com o dia passando)
+    livre(c, dir, noite, forcaMar, refaz) {
+      amb.dirSol.copy(dir); u.solDir.value.copy(dir); for (const [k, v] of [["corSol", c.corSol], ["zen", c.zen], ["hor", c.hor], ["chao", c.chao], ["corN", c.corNuvem]]) u[k].value.copy(v); u.nuv.value = c.nuvem; u.noite.value = noite; u.lua.value = noite;
+      ceu.G.visible = c.estrela > .01; ceu.brilho(c.estrela); u.gP.value.copy(ceu.polo); u.gC.value.copy(ceu.centro); um.fundo.value.copy(c.fundo); um.raso.value.copy(c.raso); um.nev.value.copy(c.nevoa); um.nd.value.set(-(c.dens ?? 1.9 / c.d1), 0); um.mar.value = forcaMar; um.fSol.value = c.fSol;
+      sol.color.copy(c.corSol); sol.intensity = c.fSol; hemi.color.copy(c.zen).lerp(new THREE.Color(0xffffff), .45); hemi.groundColor.copy(c.chao); hemi.intensity = c.amb; if (!cena.fog?.isFogExp2) cena.fog = new THREE.FogExp2(0, .0004); cena.fog.color.copy(c.nevoa); cena.fog.density = c.dens ?? 1.9 / c.d1; renderer.toneMappingExposure = c.expo; for (const k in serras) serras[k].material.color.copy(c.serra);
+      if (refaz) { const ra = renderer.getRenderTarget(); renderer.setRenderTarget(rtC); renderer.render(cq, kq); renderer.setRenderTarget(ra); domo.material = ceuLeve; }
+      if (refaz > 1) { const mk = domo.clone(); mk.position.set(0, 0, 0); cenaEnv.clear(); cenaEnv.add(mk); const a = env; env = pm.fromScene(cenaEnv, 0.02, 1, 6000); cena.environment = env.texture; if (a) a.dispose(); } cena.environmentIntensity = .75 + noite * .05;
+    },
     orientar(origem, D) { ceu.orienta(origem);   // põe cada serra atrás da sua margem
       const dest = origem === "ss" ? "ib" : "ss"; um.costa.value.set(0, D);
       serras[dest].position.set(0, 0, D * 0.5 - 420); serras[dest].rotation.y = 0;
@@ -122,7 +130,7 @@ export function criaAmbiente(cena, renderer, leve) {
     passo(dt, t, cam, foco, raio) {
       u.t.value = t; um.cen.value.set(cam.position.x, cam.position.z); mar.position.set(0, 0, 0); domo.position.copy(cam.position); ceu.G.position.copy(cam.position); ceu.passo(t);
       const R = raio, p = foco; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix();
-      const q = R * 2 / sol.shadow.mapSize.x * 2; sol.target.position.set(Math.round(p.x / q) * q, 0, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).addScaledVector(amb.dirSol, 130);
+      const q = R * 2 / sol.shadow.mapSize.x * 2; sol.target.position.set(Math.round(p.x / q) * q, amb.y0 || 0, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).addScaledVector(amb.dirSol, 130);
       if (chuva.visible) { chuva.position.set(cam.position.x, cam.position.y - 9, cam.position.z); const a = gg.attributes.position.array; for (let i = 0; i < a.length; i += 6) { let y = a[i + 1] - dt * 17; if (y < 0) y += 20; a[i + 1] = y; a[i + 4] = y + 0.55; } gg.attributes.position.needsUpdate = true; }
     },
   };

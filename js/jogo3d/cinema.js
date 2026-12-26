@@ -2,7 +2,7 @@
 import { THREE, V, clamp } from "./base.js";
 
 const VS = "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}";
-const COR = {   // sombras, luzes, saturação, contraste, exposição, brilho, raios
+export const COR = {   // sombras, luzes, saturação, contraste, exposição, brilho, raios
   dia: [[.955, 1.0, 1.05], [1.065, 1.0, .925], 1.10, 1.10, 1.02, .55, .30], tarde: [[.93, .99, 1.08], [1.10, 1.0, .86], 1.14, 1.12, 1.0, .85, .75],
   chuva: [[.95, 1.0, 1.06], [1.0, 1.0, 1.0], .88, 1.10, 1.06, .5, 0], noite: [[.90, .98, 1.10], [1.07, 1.0, .91], 1.04, 1.08, 1.08, 1.0, 0],
 };
@@ -40,7 +40,7 @@ export function criaCinema(renderer, leve) {
     tamanho() { const s = renderer.getDrawingBufferSize(new THREE.Vector2()).multiplyScalar(o.esc).floor(); if (s.x === W && s.y === H) return; W = s.x; H = s.y; R.setSize(W, H); let a = Math.max(2, W >> 1), b = Math.max(2, H >> 1); if (AO) AO.forEach((x) => x.setSize(a, b)); if (borra) { borra[0].setSize(a, b); borra[1].setSize(a >> 1, b >> 1); } B.forEach((x) => { x.setSize(a, b); a = Math.max(2, a >> 1); b = Math.max(2, b >> 1); }); RA.setSize(Math.max(2, W >> 3), Math.max(2, H >> 3)); },
     desenha(cena, cam, clima, dirSol, tm = 0) {
       const ac = renderer.autoClear; if (!o.on) { renderer.setRenderTarget(null); renderer.render(cena, cam); return; }
-      o.tamanho(); renderer.setRenderTarget(R); renderer.render(cena, cam); const g = COR[clima] || COR.dia, n = renderer.info.render.triangles; o.tri = n; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
+      o.tamanho(); renderer.setRenderTarget(R); renderer.render(cena, cam); const g = Array.isArray(clima) ? clima : COR[clima] || COR.dia, n = renderer.info.render.triangles; o.tri = n; const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false;
       if (AO) { const f = Math.tan(cam.fov * Math.PI / 360); for (const m of [mAO, mAB, mF]) { m.uniforms.z.value = R.depthTexture; m.uniforms.nf.value.set(cam.near, cam.far); } mAO.uniforms.fx.value.set(f * cam.aspect, f); mAO.uniforms.p.value.set(1 / W, 1 / H); vai(mAO, AO[0]); mAB.uniforms.t.value = AO[0].texture; mAB.uniforms.p.value.set(2 / W, 0); vai(mAB, AO[1]); mAB.uniforms.t.value = AO[1].texture; mAB.uniforms.p.value.set(0, 2 / H); vai(mAB, AO[0]); mF.uniforms.ao.value = AO[0].texture; mF.uniforms.foco.value.set(o.dist, o.foco); }
       if (borra && o.foco > 0) { mDn.uniforms.t.value = R.texture; mDn.uniforms.p.value.set(1 / W, 1 / H); vai(mDn, borra[0]); mDn.uniforms.t.value = borra[0].texture; mDn.uniforms.p.value.set(2 / W, 2 / H); vai(mDn, borra[1]); mF.uniforms.bx.value = borra[1].texture; }
       mBr.uniforms.t.value = R.texture; mBr.uniforms.p.value.set(.5 / W, .5 / H); vai(mBr, B[0]);

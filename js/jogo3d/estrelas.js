@@ -3,11 +3,11 @@ import { THREE, V } from "./base.js";
 const G = Math.PI / 180, LAT = -23.814 * G, LON = -45.388, RUMO_SS = 119.7;   // rumo real São Sebastião → Ilhabela
 export function criaCeuReal(leve) {
   const grupo = new THREE.Group(); grupo.visible = false;
-  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, pr: { value: 1 } },
-    vertexShader: `attribute float mag,bv;uniform float t,pr;varying vec3 c;varying float f;void main(){vec4 m=modelMatrix*vec4(position,1.);vec3 d=normalize(m.xyz-modelMatrix[3].xyz);
+  const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, uniforms: { t: { value: 0 }, pr: { value: 1 }, br: { value: 1 } },
+    vertexShader: `attribute float mag,bv;uniform float t,pr,br;varying vec3 c;varying float f;void main(){vec4 m=modelMatrix*vec4(position,1.);vec3 d=normalize(m.xyz-modelMatrix[3].xyz);
       float L=pow(10.,-.4*(mag-1.6)),ex=smoothstep(.015,.22,d.y),ci=1.+(1.-ex)*.35*sin(t*7.+position.x*3.1)+.16*sin(t*4.3+position.z*2.7);
       float s=clamp(1.7+2.9*pow(L,.36),1.9,9.);c=mix(mix(vec3(.62,.76,1.),vec3(1.),smoothstep(-.3,.35,bv)),vec3(1.,.70,.42),smoothstep(.35,1.7,bv));
-      f=clamp(2.6*pow(L,.50),.22,14.)*ci*mix(.12,1.,ex)*step(.005,d.y);gl_PointSize=s*pr;gl_Position=projectionMatrix*viewMatrix*m;}`,
+      f=clamp(2.6*pow(L,.50),.22,14.)*ci*mix(.12,1.,ex)*step(.005,d.y)*br;gl_PointSize=s*pr;gl_Position=projectionMatrix*viewMatrix*m;}`,
     fragmentShader: "varying vec3 c;varying float f;void main(){vec2 p=gl_PointCoord*2.-1.;float r=dot(p,p);if(r>1.)discard;gl_FragColor=vec4(c*f*pow(1.-r,2.2)*1.7,1.);}" });
   fetch("img/jogo3d/estrelas.bin").then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => {
     const d = new DataView(b), lim = leve ? 5.4 : 9, p = [], m = [], v = [];
@@ -16,7 +16,7 @@ export function criaCeuReal(leve) {
     const s = new THREE.Points(g, mat); s.frustumCulled = false; s.renderOrder = -9; s.matrixAutoUpdate = false; grupo.add(s); o.pts = s; s.matrix.copy(o.M);
   }).catch(() => {});
   const eq = (ra, de) => V(Math.cos(de * G) * Math.cos(ra * G), Math.cos(de * G) * Math.sin(ra * G), Math.sin(de * G));
-  const o = { G: grupo, M: new THREE.Matrix4(), polo: V(), centro: V(), lua: V(), pts: null,
+  const o = { G: grupo, M: new THREE.Matrix4(), polo: V(), centro: V(), lua: V(), pts: null, brilho(v) { mat.uniforms.br.value = v; },
     // de dia o jogo mostra o céu das 23h; à noite, o céu deste exato momento
     hora() { const n = new Date(), h = (n.getUTCHours() + 21 + n.getUTCMinutes() / 60) % 24; if (h >= 19.5 || h < 4.5) return n; const q = new Date(n); q.setUTCHours(26 - 24, 0, 0, 0); return q; },
     orienta(origem) {
