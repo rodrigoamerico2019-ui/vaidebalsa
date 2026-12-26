@@ -1,11 +1,12 @@
 // Céu, sol, mar, serras reais, chuva
+import { criaCeuReal } from "./estrelas.js";
 import { THREE, V, clamp, lerp, rnd, passo, texNormais } from "./base.js";
 
 export const CLIMAS = {
   dia:   { nome: "Dia de sol", sol: [0.45, 0.80, -0.35], corSol: 0xfff1da, fSol: 3.3, zen: 0x2f73c4, hor: 0xbcd9ee, chao: 0x8fa9b5, amb: 0.75, nuvem: 0.42, corNuvem: 0xffffff, fundo: 0x0a3d50, raso: 0x267d86, nevoa: 0xb4d0e2, dist: [500, 5200], expo: 0.92, serra: 0xffffff },
   tarde: { nome: "Pôr do sol", sol: [-0.80, 0.17, 0.50], corSol: 0xffa65a, fSol: 3.2, zen: 0x35557f, hor: 0xffb673, chao: 0x7a5a50, amb: 1.25, nuvem: 0.52, corNuvem: 0xffc79a, fundo: 0x0b2c3c, raso: 0x1e5a63, nevoa: 0xe0a47c, dist: [400, 4600], expo: 1.18, serra: 0xe8bda6 },
   chuva: { nome: "Chuva", sol: [0.3, 0.9, -0.2], corSol: 0xcfd9e0, fSol: 0.9, zen: 0x6f7f8b, hor: 0xaab6bd, chao: 0x6c777c, amb: 1.0, nuvem: 0.95, corNuvem: 0x98a3aa, fundo: 0x163b45, raso: 0x2f646a, nevoa: 0xa3b0b7, dist: [120, 1500], expo: 0.95, serra: 0x9aa6ac },
-  noite: { nome: "Noite", sol: [-0.4, 0.62, 0.45], corSol: 0x9fb8e8, fSol: 0.75, zen: 0x071126, hor: 0x1f3452, chao: 0x0d1626, amb: 0.8, nuvem: 0.45, corNuvem: 0x2a3b56, fundo: 0x03131f, raso: 0x08303d, nevoa: 0x14243b, dist: [300, 3600], expo: 1.25, serra: 0x3c4c6a },
+  noite: { nome: "Noite", sol: [-0.4, 0.62, 0.45], corSol: 0x9fb8e8, fSol: 0.75, zen: 0x01040d, hor: 0x13233d, chao: 0x0d1626, amb: 0.8, nuvem: 0.10, corNuvem: 0x101a2e, fundo: 0x03131f, raso: 0x08303d, nevoa: 0x14243b, dist: [300, 3600], expo: 1.5, serra: 0x3c4c6a },
 };
 
 export function criaAmbiente(cena, renderer, leve) {
@@ -13,13 +14,13 @@ export function criaAmbiente(cena, renderer, leve) {
   sol.castShadow = true; sol.shadow.mapSize.setScalar(leve ? 1024 : 2048);
   const sc = sol.shadow.camera; sc.near = 1; sc.far = 260; sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.05;
   cena.add(sol, sol.target, hemi);
-  const u = { solDir: { value: V(0, 1, 0) }, corSol: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, chao: { value: new THREE.Color() }, corN: { value: new THREE.Color() }, nuv: { value: 0.4 }, t: { value: 0 }, noite: { value: 0 } };
+  const u = { solDir: { value: V(0, 1, 0) }, corSol: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, chao: { value: new THREE.Color() }, corN: { value: new THREE.Color() }, nuv: { value: 0.4 }, t: { value: 0 }, noite: { value: 0 }, gP: { value: V(0, 1, 0) }, gC: { value: V(1, 0, 0) }, lua: { value: 0 } };
   const CEU = `
-    uniform vec3 solDir,corSol,zen,hor,chao,corN;uniform float nuv,t,noite;
+    uniform vec3 solDir,corSol,zen,hor,chao,corN;uniform float nuv,t,noite,lua;uniform vec3 gP,gC;
     float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
     float n21(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
     float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n21(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
-    vec3 ceuBase(vec3 d){float y=max(d.y,0.);vec3 c=mix(hor,zen,pow(clamp(y*1.25,0.,1.),.52));float s=max(dot(d,solDir),0.);c+=corSol*(pow(s,6.)*.10+pow(s,60.)*.22);return d.y<0.?mix(hor,chao,clamp(-d.y*5.,0.,1.)):c;}`;
+    vec3 ceuBase(vec3 d){float y=max(d.y,0.);vec3 c=mix(hor,zen,pow(clamp(y*1.25,0.,1.),.52));float s=max(dot(d,solDir),0.);c+=corSol*(pow(s,6.)*.10+pow(s,60.)*.22)*(noite>.5?.16:1.);return d.y<0.?mix(hor,chao,clamp(-d.y*5.,0.,1.)):c;}`;
   const domo = new THREE.Mesh(new THREE.SphereGeometry(5600, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
     vertexShader: "varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -27,8 +28,8 @@ export function criaAmbiente(cena, renderer, leve) {
       void main(){vec3 D=normalize(d);vec3 c=ceuBase(D);
         if(D.y>.01){vec2 p=D.xz/(D.y+.16);float a=fbm(p*vec2(1.1,2.1)+t*.004),b=fbm(p*3.6+a*2.-t*.006);float m=smoothstep(1.-nuv*1.05,1.32-nuv*.62,a*.72+b*.46+.10);
           m*=smoothstep(.01,.16,D.y);vec3 cn=mix(corN*.72,corN*1.08,clamp(b*1.4-.1,0.,1.))+corSol*pow(max(dot(D,solDir),0.),8.)*.25;c=mix(c,cn,m*.88);
-          if(noite>.5){vec2 q=D.xz/(D.y+.3)*150.;float e=h21(floor(q));c+=vec3(.8,.88,1.)*step(.9955,e)*(1.-m)*(.4+.6*fract(e*91.));}}
-        float s=dot(D,solDir);c+=corSol*smoothstep(.99955,.9998,s)*(noite>.5?1.1:7.);
+          if(noite>.5){float b=dot(D,gP),cx=dot(D,gC),sy=dot(D,cross(gP,gC)),l=atan(sy,cx);vec2 q=vec2(l*3.2,b*7.);float n=fbm(q+7.),n2=fbm(q*2.7+n*1.6+3.),nu=.5+.5*cos(l);float w=mix(.08,.17,nu*nu);float f=exp(-b*b/(w*w))*(.30+.95*nu*nu+.30*smoothstep(.55,.95,cos(l+1.25)));float po=smoothstep(.42,.72,n2)*exp(-b*b/.006)*.85;float br=f*(.12+1.9*n*n)*(1.-po);c+=(mix(vec3(.62,.72,1.),vec3(1.,.82,.62),nu*.8)*br*.085+vec3(.5,.10,.22)*f*smoothstep(.62,.80,n2)*.05)*(1.-m)*smoothstep(.0,.30,D.y);}}
+        float s=dot(D,solDir);c+=corSol*(noite>.5?smoothstep(.99984,.99990,s)*lua*3.2:smoothstep(.99955,.9998,s)*7.);
         gl_FragColor=vec4(c,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -40,6 +41,7 @@ export function criaAmbiente(cena, renderer, leve) {
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` });
+  const ceu = criaCeuReal(leve); cena.add(ceu.G);
   const pleno = domo.material; domo.renderOrder = -10; domo.frustumCulled = false; cena.add(domo);
 
   // ---- mar: grade radial que acompanha a câmera ----
@@ -96,9 +98,10 @@ export function criaAmbiente(cena, renderer, leve) {
 
   const pm = new THREE.PMREMGenerator(renderer), cenaEnv = new THREE.Scene(); let env = null;
   const amb = {
+    ceu,
     sol, hemi, mar, serras, faixas: [], u, um, D: 1000, clima: null, dirSol: V(0, 1, 0),
     aplicar(nome, forcaMar) {
-      const c = CLIMAS[nome]; amb.clima = nome; amb.dirSol.set(...c.sol).normalize();
+      const c = CLIMAS[nome]; amb.clima = nome; amb.dirSol.set(...c.sol).normalize(); ceu.G.visible = nome === "noite"; if (nome === "noite") { u.gP.value.copy(ceu.polo); u.gC.value.copy(ceu.centro); u.lua.value = ceu.lua.y > .12 ? 1 : 0; if (u.lua.value) amb.dirSol.copy(ceu.lua); }
       u.solDir.value.copy(amb.dirSol); u.corSol.value.set(c.corSol); u.zen.value.set(c.zen); u.hor.value.set(c.hor); u.chao.value.set(c.chao); u.corN.value.set(c.corNuvem); u.nuv.value = c.nuvem; u.noite.value = nome === "noite" ? 1 : 0;
       um.fundo.value.set(c.fundo); um.raso.value.set(c.raso); um.nev.value.set(c.nevoa); um.nd.value.set(c.dist[0], c.dist[1]); um.mar.value = forcaMar; um.fSol.value = c.fSol;
       sol.color.set(c.corSol); sol.intensity = c.fSol; hemi.color.set(c.zen).lerp(new THREE.Color(0xffffff), 0.45); hemi.groundColor.set(c.chao); hemi.intensity = c.amb;
@@ -107,7 +110,7 @@ export function criaAmbiente(cena, renderer, leve) {
       chuva.visible = nome === "chuva";
       const mk = domo.clone(); mk.material = pleno; { const ra = renderer.getRenderTarget(); renderer.setRenderTarget(rtC); renderer.render(cq, kq); renderer.setRenderTarget(ra); domo.material = ceuLeve; } cenaEnv.clear(); cenaEnv.add(mk); if (env) env.dispose(); env = pm.fromScene(cenaEnv, 0.02, 1, 6000); cena.environment = env.texture; cena.environmentIntensity = nome === "noite" ? 0.8 : 0.75;
     },
-    orientar(origem, D) {   // põe cada serra atrás da sua margem
+    orientar(origem, D) { ceu.orienta(origem);   // põe cada serra atrás da sua margem
       const dest = origem === "ss" ? "ib" : "ss"; um.costa.value.set(0, D);
       serras[dest].position.set(0, 0, D * 0.5 - 420); serras[dest].rotation.y = 0;
       serras[origem].position.set(0, 0, D * 0.5 + 420); serras[origem].rotation.y = Math.PI;
@@ -117,7 +120,7 @@ export function criaAmbiente(cena, renderer, leve) {
       return k * (s(.8, .6, 21, .16, 1.5) + s(-.5, .86, 12.5, .09, 2.1));
     },
     passo(dt, t, cam, foco, raio) {
-      u.t.value = t; um.cen.value.set(cam.position.x, cam.position.z); mar.position.set(0, 0, 0); domo.position.copy(cam.position);
+      u.t.value = t; um.cen.value.set(cam.position.x, cam.position.z); mar.position.set(0, 0, 0); domo.position.copy(cam.position); ceu.G.position.copy(cam.position); ceu.passo(t);
       const R = raio, p = foco; sc.left = -R; sc.right = R; sc.top = R; sc.bottom = -R; sc.updateProjectionMatrix();
       const q = R * 2 / sol.shadow.mapSize.x * 2; sol.target.position.set(Math.round(p.x / q) * q, 0, Math.round(p.z / q) * q); sol.position.copy(sol.target.position).addScaledVector(amb.dirSol, 130);
       if (chuva.visible) { chuva.position.set(cam.position.x, cam.position.y - 9, cam.position.z); const a = gg.attributes.position.array; for (let i = 0; i < a.length; i += 6) { let y = a[i + 1] - dt * 17; if (y < 0) y += 20; a[i + 1] = y; a[i + 4] = y + 0.55; } gg.attributes.position.needsUpdate = true; }

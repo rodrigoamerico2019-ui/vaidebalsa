@@ -1,7 +1,10 @@
 // Capitão da Balsa 3D — VAIDEBALSA. Dois modos: capitão (cabine da FB-29) e motorista (fila, embarque, travessia, desembarque)
-import { THREE, V, clamp, lerp, passo as suav, Montador, LISO } from "./base.js";
+import { THREE, V, clamp, lerp, rnd, passo as suav, Montador, LISO } from "./base.js";
 import { criaAmbiente, criaEsteira, CLIMAS } from "./ambiente.js";
-import { criaFrota, criaInterior, motoGeo, CORES, DIM } from "./carros.js";
+import { caminhos } from "./caminhos.js";
+import { criaCinema } from "./cinema.js";
+import { criaFrota, motoGeo, CORES, DIM, luzCarro, cuboCarro, coatCarro } from "./carros.js";
+import { criaInterior } from "./interior.js";
 import { criaFB29, criaFB25, criaChata, criaPetroleiro, pessoa } from "./balsas.js";
 import { criaLanchaConsole, criaLanchaCabine, criaTraineira, criaVeleiroReal, criaCatamaraReal, criaPassageiros, criaRebocador, ESPUMA } from "./barcos.js";
 import { criaTerminal, alturaChao, Y_CONV, Y_RUA } from "./terminal.js";
@@ -15,6 +18,7 @@ let renderer; try { renderer = new THREE.WebGLRenderer({ canvas: $("tela"), anti
 let pr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 1.75); renderer.setPixelRatio(pr); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 const cena = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .12, 7000); cam.rotation.order = "YXZ"; cena.add(cam);
 const amb = criaAmbiente(cena, renderer, leve); amb.D = D;
+const cine = criaCinema(renderer, leve), rtK = new THREE.WebGLCubeRenderTarget(leve ? 128 : 256, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter }), camK = new THREE.CubeCamera(.6, 6000, rtK); cena.add(camK); cuboCarro.value = rtK.texture; let faceK = 0;
 import { criaSom } from "./som.js"; const som = criaSom();
 
 // ---------- mundo ----------
@@ -36,8 +40,8 @@ const fum = []; for (let i = 0; i < 26; i++) { const s = new THREE.Sprite(new TH
 // guia no chão
 const guia = new THREE.Group(); { const sh = new THREE.Shape(); sh.moveTo(-.9, -.4); sh.lineTo(0, .5); sh.lineTo(.9, -.4); sh.lineTo(.9, -.9); sh.lineTo(0, 0); sh.lineTo(-.9, -.9); sh.closePath(); const g = new THREE.ShapeGeometry(sh); g.rotateX(Math.PI / 2); for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x27d3ff, transparent: true, opacity: .7, side: THREE.DoubleSide, depthWrite: false, toneMapped: false })); m.renderOrder = 4; guia.add(m); } }
 const vaga = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 4.8).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: { value: 0 } }, vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}", fragmentShader: "varying vec2 v;uniform float t;void main(){vec2 p=min(v,1.-v)*vec2(2.2,4.8);float b=1.-smoothstep(.06,.13,min(p.x,p.y));gl_FragColor=vec4(1.,.76,.03,b*.95+.16+.10*sin(t*4.));}" })); vaga.renderOrder = 4; cena.add(guia, vaga); guia.visible = vaga.visible = false;
-const INT = criaInterior(); cena.add(INT.G); INT.G.visible = false;
-const rtE = new THREE.WebGLRenderTarget(256, 72, { colorSpace: THREE.SRGBColorSpace }), camE = new THREE.PerspectiveCamera(17, 3.55, 1.5, 7000); if (!leve) { INT.espelho.material = new THREE.MeshBasicMaterial({ map: rtE.texture, side: THREE.DoubleSide, toneMapped: false }); }
+const INT = criaInterior(leve); cena.add(INT.G); INT.G.visible = false;
+const rtE = new THREE.WebGLRenderTarget(256, 72, { colorSpace: THREE.SRGBColorSpace }), camE = new THREE.PerspectiveCamera(17, 3.55, 1.5, 7000); if (!leve) INT.espelha(rtE.texture); else INT.espelhaCubo(cuboCarro);
 
 // ---------- estado ----------
 const S = { modo: "menu", fase: "menu", origem: "ss", ajuda: true, calmo: false, clima: "dia", mar: .3, t: 0, tf: 0, pts: 0, itens: [], cam: 0, pausa: false, vel: 1, buz: 0, avisos: {} };
@@ -58,7 +62,7 @@ const vagas = () => { const l = []; for (let r = 0; r < 8; r++) FB.faixas.forEac
 function posicionaTerminais() { terra = { a: TERM[S.origem], b: TERM[dest()] }; terra.a.G.position.set(0, 0, 0); terra.a.G.rotation.y = 0; terra.b.G.position.set(0, 0, D); terra.b.G.rotation.y = Math.PI; amb.orientar(S.origem, D); terra.a.G.updateMatrixWorld(true); terra.b.G.updateMatrixWorld(true); }
 function carga(o, n, falha = .08) { for (let r = 0; r < n; r++) for (const x of o.faixas) if (Math.random() > falha) { const c = frota.sorteia(o.G, true); c.x = x; c.z = o.frente - 2.4 - r * 5.75; c.h = 0; c.carga = o; } }
 function prepara() {
-  frota.limpa(); carros = []; posicionaTerminais(); amb.aplicar(S.clima, S.mar); for (const k in TERM) TERM[k].luzes.visible = S.clima === "noite" || S.clima === "tarde";
+  frota.limpa(); carros = []; posicionaTerminais(); amb.aplicar(S.clima, S.mar); for (const k in TERM) { const n = S.clima === "noite", L = TERM[k].luzes; L.material.color.set(0xffe2a8).multiplyScalar(n ? 7 : 2.5); L.userData.poca.opacity = n ? .36 : .08; } farol.intensity = S.clima === "noite" ? 32 : S.clima === "chuva" ? 60 : 0; farol.visible = !leve && farol.intensity > 0; for (const k in TERM) TERM[k].luzes.visible = S.clima === "noite" || S.clima === "tarde";
   Object.assign(b, { x: 0, z: ATR, h: 0, v: 0, w: 0, alav: 0, leme: 0, rol: 0, arf: 0 });
   carga(F25, 10); carga(CH, 6);
   npc = { f25: { c: 37, l2: 10, x: 105, z: D - 260, h: Math.PI, v: 5.2 }, ch: { c: 24, l2: 13, x: -95, z: 300, h: 0, v: 4.4 }, cat: { c: 14, l2: 4.4, x: -260, z: 520, h: 1.25, v: 6 }, pas: { c: 9, l2: 3, x: 175, z: 215, h: -.16, v: 4.6 } };
@@ -66,7 +70,8 @@ function prepara() {
   const n = S.calmo ? 3 : 5; lanchas.forEach((l, i) => { l.on = i < n; l.G.visible = l.on; const s = i % 2 ? 1 : -1; const h = -s * (Math.PI / 2) + (i - 1.5) * .09; Object.assign(l, { x: s * (150 + i * 36), z: 310 + i * 108, h, ha: h, g: 0, v: [7, 7.6, 3, 8.6, 3.4][i], esp: 0, perto: 0, bateu: 0, av: 0 }); });
   for (const k in est) (Array.isArray(est[k]) ? est[k] : [est[k]]).forEach((e) => e.limpar()); poeBarcos(0);
   // filas de carros parados nas ruas
-  for (const [tz, d] of [[0, 1], [D, -1]]) for (let i = 0; i < (leve ? 14 : 24); i++) { const c = frota.sorteia(null); c.x = d * -7.1; c.z = tz - d * (16 + i * 7.3); c.h = d > 0 ? 0 : Math.PI; c.y = Y_RUA + .01; c.fixo = true; frota.desenha(c); }
+  for (const [k, lado] of [[S.origem, 1], [dest(), -1]]) { const w = caminhos(k), v = w.fila || w.entrada, lat = w.fila ? [2.4, -2.4] : [3.5], d0 = w.fila ? 31 : 48; for (let i = 0; i < (leve ? 16 : 34); i++) { const c = frota.sorteia(null), p = v.pos(d0 + Math.floor(i / lat.length) * 7.5 + (i % 2) * 1.4, lat[i % lat.length] + rnd(-.18, .18)); c.x = lado * p.x; c.z = lado > 0 ? p.z : D - p.z; c.h = p.h + (lado > 0 ? 0 : Math.PI); c.y = Y_RUA + .03; c.fixo = true; frota.desenha(c); }
+    if (lado < 0 || S.modo !== "motorista") for (let i = 0; i < (leve ? 8 : 16); i++) { const c = frota.sorteia(null), p = w.entrada.pos(26 + i * 7.6); c.x = lado * p.x; c.z = lado > 0 ? p.z : D - p.z; c.h = p.h + (lado > 0 ? 0 : Math.PI); c.y = Y_RUA + .03; c.fixo = true; frota.desenha(c); } }
   S.pts = 0; S.itens = []; S.avisos = {}; S.tf = 0; S.tv = 0; S.batidas = 0; S.vel = 1; pe.on = false; olhar.y = olhar.p = 0; S.cam = 0; acao(null); $("pops").textContent = "";
 }
 function iniciaCapitao() {
@@ -79,12 +84,12 @@ function iniciaMotorista() {
   const L = vagas(), fx = 1 + Math.floor(Math.random() * 2), r = Math.floor(Math.random() * 3); slot = L.find((s) => s.f === fx && s.r === r);
   const livres = L.filter((s) => !(s.f === fx && s.r >= r)), aFrente = livres.slice(-(S.calmo ? 5 : 7)), ja = livres.slice(0, livres.length - aFrente.length);
   for (const s of ja) { const c = frota.sorteia(FB.G, true); c.x = s.x; c.z = s.z; c.y = 0; c.slot = s; c.est = "bordo"; carros.push(c); }
-  aFrente.forEach((s, i) => { const c = frota.sorteia(null, true); c.x = -3.1; c.z = -10 - i * 7.4; c.y = Y_RUA; c.slot = s; c.est = "fila"; c.lib = 1.5 + i * 2.1; carros.push(c); });
-  Object.assign(C, { x: -3.1, z: -10 - aFrente.length * 7.4 - 1, h: 0, v: 0, est: 0, on: true, bordo: false, bat: 0 });
+  aFrente.forEach((s, i) => { const c = frota.sorteia(null, true); poeNaVia(c, -40 - i * 7.6, () => -3.1); c.y = Y_RUA; c.slot = s; c.est = "fila"; c.lib = 1.5 + i * 2.1; carros.push(c); });
+  poeNaVia(C, -40 - aFrente.length * 7.6 - 1, () => -3.1); Object.assign(C, { v: 0, est: 0, on: true, bordo: false, bat: 0 });
   C.c = frota.novo(C.tipo, C.cor, null); C.c.jog = true;
-  L.filter((s) => s.f === fx && s.r > r).slice(0, 5).forEach((s, i) => { const c = frota.sorteia(null, true); c.x = -3.1; c.z = C.z - 8 - i * 7.4; c.y = Y_RUA; c.slot = s; c.est = "atras"; c.lib = 1e9; carros.push(c); });
-  for (let i = 5; i < 14; i++) { const c = frota.sorteia(null); c.x = -3.1; c.z = C.z - 8 - i * 7.4; c.y = Y_RUA + .01; c.fixo = true; frota.desenha(c); }
-  INT.capo.material.color.set(C.cor); obj("Siga o carro da frente", "Segure ACELERA para andar. Solte para frear."); painel("motorista"); ui(true);
+  L.filter((s) => s.f === fx && s.r > r).slice(0, 5).forEach((s, i) => { const c = frota.sorteia(null, true); poeNaVia(c, C.s - 8 - i * 7.6, () => -3.1); c.y = Y_RUA; c.slot = s; c.est = "atras"; c.lib = 1e9; carros.push(c); });
+  for (let i = 5; i < 20; i++) { const c = frota.sorteia(null); poeNaVia(c, C.s - 8 - i * 7.6, () => -3.1); c.y = Y_RUA + .03; c.fixo = true; frota.desenha(c); }
+  INT.troca(C.tipo); obj("Siga o carro da frente", "Segure ACELERA para andar. Solte para frear."); painel("motorista"); ui(true);
 }
 const emPe = matchMedia("(orientation:portrait)"); let ficaEmPe = false;
 function gira() { const v = movel && emPe.matches && !ficaEmPe && S.modo !== "menu" && S.fase !== "fim"; S.gira = v; $("gira").hidden = !v; if (v) for (const k in T) T[k] = 0; }
@@ -168,19 +173,24 @@ const nos = (v) => (Math.abs(v) * NOS).toFixed(1).replace(".", ",") + " nós";
 let trem = 0; function tremor(f) { if (!S.calmo) trem = Math.max(trem, f); }
 
 // ---------- caminho dos carros ----------
+// s = posição ao longo do trajeto: s < 0 na rua de quem embarca, 0..D no mar, s > D na rua de quem desembarca
+const VIA = () => [caminhos(S.origem).entrada, caminhos(dest()).saida];
+function noChao(s, lx) { const [E, X] = VIA(); if (s < -.5) return E.pos(-s, -(lx + 3.1)); if (s > D + .5) { const p = X.pos(s - D, -(lx + 3.1)); return { x: -p.x, z: D - p.z, h: p.h }; } return { x: lx, z: s, h: 0 }; }
+function poeNaVia(c, s, fx) { const a = noChao(s + .7, fx(s + .7)), q = noChao(s - .7, fx(s - .7)), p = noChao(s, fx(s)); c.s = s; c.lx = fx(s); c.x = p.x; c.z = p.z; c.h = Math.atan2(a.x - q.x, a.z - q.z); }
+function achaS(c) { if (c.z >= -.5 && c.z <= D + .5) { c.s = c.z; c.lx = c.x; return; } const [E, X] = VIA(), t = c.z < 0, p = t ? E.proj(c.x, c.z, -c.s) : X.proj(-c.x, D - c.z, c.s - D); c.s = t ? -Math.max(.51, p.d) : D + Math.max(.51, p.d); c.lx = -3.1 - p.lat; }
 const xEnt = (z, x) => lerp(-3.1, x, suav(17, 42, z)), xSai = (z, x) => lerp(x, -3.1, suav(D - 43, D - 17, z));
-function paraMundo(c) { c.pai = null; c.z += b.z; c.x += b.x; c.y = Y_CONV; }
+function paraMundo(c) { c.pai = null; c.z += b.z; c.x += b.x; c.y = Y_CONV; c.s = c.z; c.lx = c.x; }
 function yDe(z) { return z < D / 2 ? alturaChao(z) : alturaChao(D - z); }
 function altura(c, z, l) { const e = l * .32, a = yDe(z + e), q = yDe(z - e); c.y = (a + q) / 2 + .01; c.pitch = Math.atan2(a - q, 2 * e); }
-function livre(c, x, z, alcance) { let g = 99; for (const o of carros) { if (o === c || o.pai !== c.pai || !o.vis) continue; const dz = o.z - z; if (dz > 0 && dz < alcance && Math.abs(o.x - x) < 1.9) g = Math.min(g, dz - (o.l + c.l) / 2); } if (C.c && C.c !== c && !C.bordo && c.pai === null) { const dz = C.z - z; if (dz > 0 && dz < alcance && Math.abs(C.x - x) < 1.9) g = Math.min(g, dz - (C.c.l + c.l) / 2); } return g; }
+function livre(c, x, z, alcance) { let g = 99; for (const o of carros) { if (o === c || o.pai !== c.pai || !o.vis) continue; const dz = o.s - z; if (dz > 0 && dz < alcance && Math.abs(o.lx - x) < 1.9) g = Math.min(g, dz - (o.l + c.l) / 2); } if (C.c && C.c !== c && !C.bordo && c.pai === null) { const dz = C.s - z; if (dz > 0 && dz < alcance && Math.abs(C.lx - x) < 1.9) g = Math.min(g, dz - (C.c.l + c.l) / 2); } return g; }
 function passoCarros(dt) {
   for (const c of carros) {
     if (c.est === "fila" || c.est === "atras") {
-      const alvo = b.z + c.slot.z; if (S.tf < c.lib) { c.v = Math.max(0, c.v - dt * 4); } else { const g = livre(c, xEnt(c.z + 5, c.slot.x), c.z, 26), r = alvo - c.z; c.v += clamp(Math.min(5.2, Math.max(0, (g - 1.6) * .9), Math.max(0, r * .8 + .1)) - c.v, -7 * dt, 2.2 * dt); }
-      const z0 = c.z, x0 = c.x; c.z += c.v * dt; c.x = xEnt(c.z, c.slot.x); if (c.v > .05) c.h = Math.atan2(c.x - x0, Math.max(.001, c.z - z0)); altura(c, c.z, c.l);
-      if (alvo - c.z < .25) { c.est = "bordo"; c.pai = FB.G; c.x = c.slot.x; c.z = c.slot.z; c.y = 0; c.h = 0; c.pitch = 0; c.v = 0; }
+      const alvo = b.z + c.slot.z; if (S.tf < c.lib) { c.v = Math.max(0, c.v - dt * 4); } else { const g = livre(c, xEnt(c.s + 5, c.slot.x), c.s, 26), r = alvo - c.s; c.v += clamp(Math.min(5.2, Math.max(0, (g - 1.6) * .9), Math.max(0, r * .8 + .1)) - c.v, -7 * dt, 2.2 * dt); }
+      c.giro = (c.giro || 0) + c.v * dt / .35; poeNaVia(c, c.s + c.v * dt, (q) => xEnt(q, c.slot.x)); altura(c, c.s, c.l);
+      if (alvo - c.s < .25) { c.est = "bordo"; c.pai = FB.G; c.x = c.slot.x; c.z = c.slot.z; c.y = 0; c.h = 0; c.pitch = 0; c.v = 0; }
     } else if (c.est === "sai" && S.tf > c.lib) {
-      const g = livre(c, xSai(c.z + 5, c.x0 ?? (c.x0 = c.x)), c.z, 26); c.v += clamp(Math.min(6.5, Math.max(0, (g - 1.8) * .9)) - c.v, -7 * dt, 2.4 * dt); const x0 = c.x, z0 = c.z; c.z += c.v * dt; c.x = xSai(c.z, c.x0); if (c.v > .05) c.h = Math.atan2(c.x - x0, Math.max(.001, c.z - z0)); altura(c, c.z, c.l); if (c.z > D + 170) { c.vis = false; c.est = "foi"; frota.desenha(c); }
+      const g = livre(c, xSai(c.s + 5, c.x0 ?? (c.x0 = c.x)), c.s, 26); c.v += clamp(Math.min(6.5, Math.max(0, (g - 1.8) * .9)) - c.v, -7 * dt, 2.4 * dt); c.giro = (c.giro || 0) + c.v * dt / .35; poeNaVia(c, c.s + c.v * dt, (q) => xSai(q, c.x0)); altura(c, c.s, c.l); if (c.s > D + 210) { c.vis = false; c.est = "foi"; frota.desenha(c); }
     }
   }
 }
@@ -188,25 +198,25 @@ function passoCarros(dt) {
 // ---------- motorista ----------
 function valido(x, z) {
   const lx = x - b.x, lz = z - b.z; if (Math.abs(lz) < 28.6) { if (lx > -5.2 && lx < 5.9) { if (lz > 25.2 && b.z < D / 2) return false; if (lz < -25.2 && b.z > D / 2) return false; return true; } return false; }
-  const f = z > D / 2, X = f ? -x : x, Z = f ? D - z : z; if (Z <= -.4) return Math.abs(X) < 8.7 && !(Math.abs(X) < .55 && Z < -44); if (Z < 12.6) return Math.abs(X) > .65 && Math.abs(X) < 5.4; return Z < 40.2 ? Math.abs(X) < 32 : Math.abs(X) < 5.6;
+  const f = z > D / 2, X = f ? -x : x, Z = f ? D - z : z; if (Z <= -.4) { if (Z > -13) return Math.abs(X) < 7.6; const [E, S2] = VIA(), p = f ? S2.proj(X, Z, C.s - D) : E.proj(X, Z, -C.s); return Math.abs(p.lat) < (f ? 4.6 : 4.3); } if (Z < 12.6) return Math.abs(X) > .65 && Math.abs(X) < 5.4; return Z < 40.2 ? Math.abs(X) < 32 : Math.abs(X) < 5.6;
 }
 const pontas = (x, z, h, l, w) => { const s = Math.sin(h), c = Math.cos(h), a = l / 2 - .35, q = w / 2 - .12; return [[a, q], [a, -q], [-a, q], [-a, -q]].map(([f, r]) => [x + s * f + c * r, z + c * f - s * r]); };
 function bateCarro(x, z, h) { const s = Math.sin(h), c = Math.cos(h), a = C.c.l * .27, R = C.c.w / 2; for (const o of frota.vivos) { if (o === C.c || !o.vis || (o.carga && o.carga !== FB)) continue; let ox = o.x, oz = o.z; if (o.pai === FB.G) { ox += b.x; oz += b.z; } if (Math.abs(oz - z) > 7 || Math.abs(ox - x) > 5) continue; const so = Math.sin(o.h), co = Math.cos(o.h), e = o.l * .27, r = R + o.w / 2 - .16; for (const p of [-a, 0, a]) for (const q of [-e, 0, e]) { const dx = x + s * p - ox - so * q, dz = z + c * p - oz - co * q; if (Math.abs(dx) < r - .1 && Math.abs(dz) < e * .5 + a * .5 + R * .9 && dx * dx + dz * dz < r * r) return o; } } return null; }
 function alvoX(z) { return S.fase === "desembarque" ? xSai(z, S.xs) : z < 60 ? xEnt(z, slot.x) : slot.x; }
 function dirige(dt) {
   let man = T.esq - T.dir, gas = C.on ? T.gas : 0, re = T.re;
-  if (S.ajuda && !man && Math.abs(C.v) > .15) { const d = 5.5 * (C.v < 0 ? -1 : 1), ha = Math.atan2(alvoX(C.z + d) - C.x, d * Math.sign(d) * (C.v < 0 ? -1 : 1) || 1); let e = (C.v < 0 ? 0 : ha) - C.h; man = clamp(e * 2.2, -1, 1) * (C.v < 0 ? -1 : 1); }
+  if (S.ajuda && !man && Math.abs(C.v) > .15) { const re2 = C.v < 0, p = noChao(C.s + (re2 ? 1 : 5.5), alvoX(C.s + (re2 ? 1 : 5.5))), q = noChao(C.s, alvoX(C.s)), ha = re2 ? Math.atan2(p.x - q.x, p.z - q.z) : Math.atan2(p.x - C.x, p.z - C.z), e = Math.atan2(Math.sin(ha - C.h), Math.cos(ha - C.h)); man = clamp(e * 2.2, -1, 1) * (C.v < 0 ? -1 : 1); }
   const lim = .56 / (1 + Math.abs(C.v) * .09); C.est += clamp(man * lim - C.est, -dt * 1.5, dt * 1.5);
-  const vm = C.z > 14 && C.z < D - 14 ? 4.2 : 9; if (gas) C.v += (C.v < vm ? 2.6 : -1) * dt; else if (re) C.v += (C.v > .1 ? -8 : C.on ? -1.8 : 0) * dt; else C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 3.0 * dt); C.v = clamp(C.v, -2.2, 10);
+  const vm = C.s > 14 && C.s < D - 14 ? 4.2 : 9; if (gas) C.v += (C.v < vm ? 2.6 : -1) * dt; else if (re) C.v += (C.v > .1 ? -8 : C.on ? -1.8 : 0) * dt; else C.v -= Math.sign(C.v) * Math.min(Math.abs(C.v), 3.0 * dt); C.v = clamp(C.v, -2.2, 10);
   const nh = C.h + C.v / 2.6 * Math.tan(C.est) * dt, nx = C.x + Math.sin(nh) * C.v * dt, nz = C.z + Math.cos(nh) * C.v * dt; const o = bateCarro(nx, nz, nh), pr = !pontas(nx, nz, nh, C.c.l, C.c.w).every((p) => valido(p[0], p[1]));
-  if ((o || pr) && Math.abs(C.v) > .01) { const f = Math.abs(C.v); if (f > .9 && S.t - C.bat > 1.2) { C.bat = S.t; S.batidas++; pt(o ? "Encostou em um carro" : "Raspou na lateral", o ? -15 : -6); tremor(.25); aviso(o ? "Batida! Mantenha distância" : "Cuidado com a lateral", "ruim"); } C.v *= -.25; if (Math.abs(C.v) < .2) C.v = 0; } else { C.x = nx; C.z = nz; C.h = nh; }
+  if ((o || pr) && Math.abs(C.v) > .01) { const f = Math.abs(C.v); if (f > .9 && S.t - C.bat > 1.2) { C.bat = S.t; S.batidas++; pt(o ? "Encostou em um carro" : "Raspou na lateral", o ? -15 : -6); tremor(.25); aviso(o ? "Batida! Mantenha distância" : "Cuidado com a lateral", "ruim"); } C.v *= -.25; if (Math.abs(C.v) < .2) C.v = 0; } else { C.x = nx; C.z = nz; C.h = nh; C.c.giro = (C.c.giro || 0) + C.v * dt / .35; achaS(C); }
 }
 function passoMotorista(dt) {
   const f = S.fase;
   if (f === "fila") {
-    dirige(dt); const bz = b.z + slot.z, d = bz - C.z, dx = Math.abs(C.x - slot.x); const fr = carros.filter((c) => c.est === "fila").length;
-    if (C.z < -2) obj("Siga o carro da frente", fr > 2 ? "A fila está andando. Mantenha distância." : "Sua vez de embarcar!"); else if (C.z < 41) obj("Entre na balsa", "Siga as setas até a sua vaga"); else if (d > 1.2) obj("Pare na vaga amarela", `Faltam ${d.toFixed(0)} m`); else obj("Vaga certa!", "Pare e desligue o motor");
-    if (C.z > -1) uma("ponte", () => pt("Entrou na ponte", 5)); if (C.z > 44) uma("conv", () => { pt("A bordo da FB-29", 10); });
+    dirige(dt); const bz = b.z + slot.z, d = bz - C.s, dx = Math.abs(C.x - slot.x); const fr = carros.filter((c) => c.est === "fila").length;
+    if (C.s < -2) obj("Siga o carro da frente", C.s < -75 && S.origem === "ss" ? "Passe entre as guaritas e siga a curva até as pontes" : fr > 2 ? "A fila está andando. Mantenha distância." : "Sua vez de embarcar!"); else if (C.s < 41) obj("Entre na balsa", "Siga as setas até a sua vaga"); else if (d > 1.2) obj("Pare na vaga amarela", `Faltam ${d.toFixed(0)} m`); else obj("Vaga certa!", "Pare e desligue o motor");
+    if (C.s > -1) uma("ponte", () => pt("Entrou na ponte", 5)); if (C.s > 44) uma("conv", () => { pt("A bordo da FB-29", 10); });
     const ok = Math.abs(d) < 1.15 && dx < .75; acao(ok && Math.abs(C.v) < .35 ? "🔑 Desligar o motor" : null, () => { C.v = 0; C.on = false; acao(null); pt("Motor desligado", 15); pt(dx < .3 && Math.abs(d) < .6 ? "Vaga perfeita" : "Estacionou", dx < .3 && Math.abs(d) < .6 ? 20 : 10); S.fase = "espera"; S.tf = 0; carros.forEach((c) => { if (c.est === "atras") c.lib = .5 + carros.filter((q) => q.est === "atras").indexOf(c) * 1.8; }); C.x -= b.x; C.z -= b.z; C.bordo = true; C.c.pai = FB.G; aviso("Muito bem! Motor desligado a bordo", "bom"); });
   } else if (f === "espera") {
     obj("Aguarde a partida", "Os últimos carros estão embarcando"); if (S.tf > 3) acao(pe.on ? "🚗 Voltar ao carro" : "🚶 Sair do carro", andar);
@@ -214,11 +224,11 @@ function passoMotorista(dt) {
   } else if (f === "viagem") {
     const d = RUMO - b.z, va = Math.min(VMAX, Math.sqrt(Math.max(0, d) * .62) + .12); b.alav = clamp(va / VMAX + (va - b.v) * .25, -1, 1); b.leme *= .98; b.v += clamp(va - b.v, -1.2, .8) * dt; b.z += b.v * dt; b.arf = 0; S.tv += dt;
     obj(`A caminho de ${nome(dest())}`, dicas[(S.tf / 9 | 0) % dicas.length]); acao(d > 45 ? (pe.on ? "🚗 Voltar ao carro" : "🚶 Sair do carro") : null, andar); if (d < 45 && pe.on) andar();
-    if (d < .25) { b.z = RUMO; b.v = 0; b.alav = 0; S.vel = 1; $("b-vel").hidden = true; $("b-vel").classList.remove("on"); S.fase = "chegou"; S.tf = 0; paxLado(true); C.x += b.x; C.z += b.z; C.bordo = false; C.c.pai = null; S.xs = slot.x; C.h = 0; const l = carros.filter((c) => c.est === "bordo").sort((p, q) => p.slot.r - q.slot.r || p.slot.f - q.slot.f); let i = 0; S.minha = 0; for (const c of l) { paraMundo(c); const dep = c.slot.r > slot.r || (c.slot.r === slot.r && c.slot.f > slot.f); if (!dep) { c.est = "sai"; c.lib = 1.5 + i++ * 1.5; } else { c.est = "depois"; } } S.minha = 1.5 + i * 1.5 + .5; aviso(`Bem-vindo a ${nome(dest())}!`, "bom"); }
+    if (d < .25) { b.z = RUMO; b.v = 0; b.alav = 0; S.vel = 1; $("b-vel").hidden = true; $("b-vel").classList.remove("on"); S.fase = "chegou"; S.tf = 0; paxLado(true); C.x += b.x; C.z += b.z; C.s = C.z; C.lx = C.x; C.bordo = false; C.c.pai = null; S.xs = slot.x; C.h = 0; const l = carros.filter((c) => c.est === "bordo").sort((p, q) => p.slot.r - q.slot.r || p.slot.f - q.slot.f); let i = 0; S.minha = 0; for (const c of l) { paraMundo(c); const dep = c.slot.r > slot.r || (c.slot.r === slot.r && c.slot.f > slot.f); if (!dep) { c.est = "sai"; c.lib = 1.5 + i++ * 1.5; } else { c.est = "depois"; } } S.minha = 1.5 + i * 1.5 + .5; aviso(`Bem-vindo a ${nome(dest())}!`, "bom"); }
   } else if (f === "chegou") {
     obj("Atracamos!", S.tf < S.minha ? "Espere a sua vez de sair" : "Ligue o motor"); if (S.tf > S.minha) acao("🔑 Ligar o motor", () => { C.on = true; acao(null); S.fase = "desembarque"; S.tfs = 0; aviso("Pode sair!", "bom"); let i = 0; carros.filter((c) => c.est === "depois").sort((p, q) => q.z - p.z).forEach((c) => { c.est = "sai"; c.lib = S.tf + 9 + i++ * 1.6; }); });
   } else if (f === "desembarque") {
-    dirige(dt); obj("Desembarque com calma", "Siga as setas até a rua"); if (C.z > D + 42) { C.v = 0; pt("Travessia completa", 40); if (!S.batidas) pt("Nenhum arranhão", 25); fim(`Você chegou a ${nome(dest())}!`); }
+    dirige(dt); obj("Desembarque com calma", C.s > D + 12 ? "Siga a pista até a avenida" : "Siga as setas até a rua"); if (C.s > D + 118) { C.v = 0; pt("Travessia completa", 40); if (!S.batidas) pt("Nenhum arranhão", 25); fim(`Você chegou a ${nome(dest())}!`); }
   }
 }
 const dicas = ["Desligar o motor a bordo economiza e deixa o ar melhor.", "Toque em Sair do carro para andar pelo convés.", "Arraste a tela para olhar em volta.", "A serra à frente é a real, filmada por drone.", "A travessia tem cerca de 2,4 km."];
@@ -238,7 +248,7 @@ function irMenu() { if (document.fullscreenElement) document.exitFullscreen().ca
 // ---------- câmeras ----------
 const pv = V(), at = V(), pa = V(0, 20, 0), aa = V(); let corte = true, ultCam = "";
 function camera(dt) {
-  const m = S.modo, ret = cam.aspect < 1; let fov = 58, k = 1, foco = null, raio = 60; const ck = m + S.fase.slice(0, 2) + S.cam + pe.on; const ch = Math.sin(olhar.y), cc = Math.cos(olhar.y); let livreCam = false; INT.G.visible = false; if (C.c) C.c.vis = true;
+  const m = S.modo, ret = cam.aspect < 1; let fov = 58, k = 1, foco = null, raio = 60; const ck = m + S.fase.slice(0, 2) + S.cam + pe.on; const ch = Math.sin(olhar.y), cc = Math.cos(olhar.y); let livreCam = false, dof = 0, ddof = 8; INT.G.visible = false; if (C.c) C.c.vis = true;
   if (m === "menu") { const t = S.t * .05 + 2.5; foco = FB.G.position; pv.set(b.x + Math.cos(t) * 52, 15 + Math.sin(t * 1.3) * 6, b.z + Math.sin(t) * 58 + 6); at.set(b.x, 3, b.z + 6); fov = ret ? 66 : 46; raio = 48; }
   else if (m === "capitao" || (m === "motorista" && S.cam === 2)) {
     foco = FB.G.position;
@@ -247,13 +257,14 @@ function camera(dt) {
     else { const h = b.h + olhar.y + .35, z = S.modo === "motorista" && !C.bordo ? C.z : b.z, x = S.modo === "motorista" && !C.bordo ? C.x : b.x; pv.set(x - Math.sin(h) * 48, 54 + olhar.p * -40, z - Math.cos(h) * 48); at.set(x, 1, z + 14); fov = ret ? 66 : 50; k = .06; raio = 62; }
   } else if (pe.on) { livreCam = true; pv.set(pe.x, 1.68 + (Math.abs(pe.v) > .3 && !S.calmo ? Math.sin(S.t * 9) * .025 : 0), pe.z).applyMatrix4(FB.G.matrixWorld); cam.position.copy(pv); cam.quaternion.copy(FB.G.quaternion); cam.rotateY(Math.PI + pe.h + olhar.y); cam.rotateX(olhar.p - .03); foco = pv; raio = 32; fov = ret ? 74 : 64; }
   else {
-    C.c.x = C.x; C.c.z = C.z; C.c.h = C.h; C.c.pitch = 0; if (C.bordo) C.c.y = 0; else altura(C.c, C.z, C.c.l); foco = V(C.x, 1.5, C.z); if (C.bordo) foco.applyMatrix4(FB.G.matrixWorld); raio = 38;
-    if (S.cam === 0) { livreCam = true; C.c.vis = false; const G = INT.G; G.visible = true; G.position.set(C.x, C.c.y + ({ suv: .16, picape: .18 }[C.tipo] || 0), C.z); G.rotation.set(-C.c.pitch, C.h, 0, "YXZ"); if (C.bordo) { G.updateMatrix(); G.matrix.premultiply(FB.G.matrixWorld); G.matrix.decompose(G.position, G.quaternion, G.scale); } G.updateMatrixWorld(true); INT.vol.rotation.z = -C.est * 5; cam.position.copy(INT.olho).applyMatrix4(G.matrixWorld); cam.quaternion.copy(G.quaternion); cam.rotateY(Math.PI + olhar.y - (ret ? .10 : .06)); cam.rotateX(olhar.p + (ret ? .05 : -.045)); fov = ret ? 78 : 62; }
-    else { const h = C.h + olhar.y; pv.set(C.x - Math.sin(h) * 8.2, C.c.y + 3.5 - olhar.p * 6, C.z - Math.cos(h) * 8.2); at.set(C.x + Math.sin(C.h) * 5, C.c.y + 1, C.z + Math.cos(C.h) * 5); if (C.bordo) { pv.applyMatrix4(FB.G.matrixWorld); at.applyMatrix4(FB.G.matrixWorld); } fov = ret ? 68 : 56; k = .14; }
+    C.c.x = C.x; C.c.z = C.z; C.c.h = C.h; C.c.pitch = 0; if (C.bordo) C.c.y = 0; else altura(C.c, C.s, C.c.l); foco = V(C.x, 1.5, C.z); if (C.bordo) foco.applyMatrix4(FB.G.matrixWorld); raio = 38;
+    if (S.cam === 0) { livreCam = true; C.c.vis = false; const G = INT.G; G.visible = true; G.position.set(C.x, C.c.y , C.z); G.rotation.set(-C.c.pitch, C.h, 0, "YXZ"); if (C.bordo) { G.updateMatrix(); G.matrix.premultiply(FB.G.matrixWorld); G.matrix.decompose(G.position, G.quaternion, G.scale); } G.updateMatrixWorld(true); INT.vira(C.est, amb.clima); cam.position.copy(INT.olho).applyMatrix4(G.matrixWorld); cam.quaternion.copy(G.quaternion); cam.rotateY(Math.PI + clamp(olhar.y, -1.5, 1.5) - .075); cam.rotateX(clamp(olhar.p, -.35, .35) + (ret ? -.06 : -.085)); fov = ret ? 80 : 61; }
+    else { const h = C.h + olhar.y; const rr = 4.5 + C.c.l * .24; pv.set(C.x - Math.sin(h) * rr, C.c.y + 1.55 - olhar.p * 5, C.z - Math.cos(h) * rr); if (pv.y < C.c.y + .45) pv.y = C.c.y + .45; at.set(C.x + Math.sin(C.h) * 1.6, C.c.y + 1.05, C.z + Math.cos(C.h) * 1.6); if (C.bordo) { pv.applyMatrix4(FB.G.matrixWorld); at.applyMatrix4(FB.G.matrixWorld); } fov = ret ? 66 : 54 + Math.abs(C.v) * .7; k = .12; dof = .75; ddof = rr; }
   }
-  if (S.modo === "motorista" && C.c && (S.cam === 2 || pe.on)) { C.c.x = C.x; C.c.z = C.z; C.c.h = C.h; if (C.bordo) C.c.y = 0; else altura(C.c, C.z, C.c.l); }
+  if (S.modo === "motorista" && C.c && (S.cam === 2 || pe.on)) { C.c.x = C.x; C.c.z = C.z; C.c.h = C.h; if (C.bordo) C.c.y = 0; else altura(C.c, C.s, C.c.l); }
   if (!livreCam) { if (ultCam !== ck || S.modo === "menu") { pa.copy(pv); aa.copy(at); } const q = 1 - Math.pow(1 - k, dt * 60); pa.lerp(pv, q); aa.lerp(at, q); if (S.modo === "motorista" && S.fase === "viagem") { pa.z += b.v * dt * (1 - q); aa.z += b.v * dt * (1 - q); } cam.position.copy(pa); cam.lookAt(aa); }
   ultCam = ck; if (trem > 0) { trem = Math.max(0, trem - dt); cam.rotation.z += Math.sin(S.t * 60) * trem * .02; cam.position.y += Math.sin(S.t * 47) * trem * .06; }
+  if (m === "menu") { dof = .45; ddof = 34; } cine.foco = dof; cine.dist = ddof;
   if (Math.abs(cam.fov - fov) > .01) { cam.fov = fov; cam.updateProjectionMatrix(); }
   if (!olhar.at && S.t0 - olhar.tq > 1.6 && ((m === "motorista" && Math.abs(C.v) > .6 && !C.bordo) || (m === "capitao" && S.cam === 0 && S.t0 - olhar.tq > 4))) { olhar.y *= 1 - dt * 2.5; olhar.p *= 1 - dt * 2.5; }
   cam.updateMatrixWorld(); amb.passo(dt, S.t, cam, foco || cam.position, raio);
@@ -277,19 +288,20 @@ function instrumentos(dt) {
   if (INT.G.visible) INT.tela(C.v, C.on, C.bordo ? "Travessia|" + $("dist").textContent : S.fase === "fila" ? "Fila da balsa|FB-29" : nome(dest()));
 }
 function guias() {
-  const g = S.modo === "motorista" && (S.fase === "fila" || S.fase === "desembarque"); guia.visible = g; vaga.visible = g && S.fase === "fila"; vaga.material.uniforms.t.value = S.t; if (!g) return; if (vaga.visible) vaga.position.set(b.x + slot.x, Y_CONV + .06, b.z + slot.z); const f = (S.t * 3) % 3.6; guia.children.forEach((m, i) => { const z = C.z + 5 + i * 3.6 + f - 1.8, x = alvoX(z), x2 = alvoX(z + 1); m.position.set(x, yDe(z) + .07, z); m.rotation.y = Math.atan2(x2 - x, 1); m.material.opacity = .72 * (1 - i / 9); m.visible = S.fase !== "fila" || z < b.z + slot.z - 2.4; });
+  const g = S.modo === "motorista" && (S.fase === "fila" || S.fase === "desembarque"); guia.visible = g; vaga.visible = g && S.fase === "fila"; vaga.material.uniforms.t.value = S.t; if (!g) return; if (vaga.visible) vaga.position.set(b.x + slot.x, Y_CONV + .06, b.z + slot.z); const f = (S.t * 3) % 3.6; guia.children.forEach((m, i) => { const z = C.s + 5 + i * 3.6 + f - 1.8, p = noChao(z, alvoX(z)), p2 = noChao(z + 1, alvoX(z + 1)); m.position.set(p.x, yDe(z) + .07, p.z); m.rotation.y = Math.atan2(p2.x - p.x, p2.z - p.z); m.material.opacity = .72 * (1 - i / 9); m.visible = S.fase !== "fila" || z < b.z + slot.z - 2.4; });
 }
 function gente(dt) { const t = S.t; maru.G.visible = S.modo === "motorista"; if (maru.G.visible) { const z = S.fase === "desembarque" || S.fase === "chegou" ? D - 30 : 38; maru.G.position.set(z > 500 ? 1.5 : slot && slot.x < 0 ? 2.8 : -5, Y_CONV, z); maru.G.rotation.y = z > 500 ? Math.PI : Math.PI; const v = C.v > .2 || S.fase === "fila"; maru.bra[0].rotation.x = v ? -2.2 + Math.sin(t * 5) * .5 : -.1; maru.bra[1].rotation.x = v ? -1.4 : -.1; } pax.forEach((p, i) => { p.G.rotation.y += Math.sin(t * .4 + i * 2) * dt * .10; p.bra[i % 2].rotation.x = i % 3 === 0 ? -1.9 + Math.sin(t + i) * .1 : Math.sin(t * .8 + i) * .08; }); for (const k in TERM) TERM[k].eq.forEach((p, i) => { p.bra[0].rotation.x = -.9 + Math.sin(t * 2.2 + i) * .5; }); }
 
 // ---------- laço ----------
-let ant = 0, qn = 0, qt = 0, nq = 0;
+let ant = 0, qn = 0, qt = 0, nq = 0, nqd = 0;
 function simula(dt) {
   S.t += dt; S.tf += dt; if (S.modo === "menu") { b.z += b.v * dt; b.alav = .7; if (b.z > 720) { b.z = 260; est.fb.limpar(); } } else if (S.modo === "capitao") { if (S.fase !== "fim") passoCapitao(dt); } else { if (S.fase !== "fim") passoMotorista(dt); if (pe.on) passoPe(dt); }
   passoCarros(dt); poeBarcos(dt);
 }
 function quadro(ts) {
   requestAnimationFrame(quadro); const dr = Math.min(.1, (ts - ant) / 1000 || .016); ant = ts; if (document.hidden) return; if (S.manual) return; tick(dr);
-  qn++; qt += dr; if (qt > 4) { const f = qn / qt; if (f < 27 && nq < 3 && !S.pausa) { nq++; if (nq === 1) { pr = Math.max(1, pr * .72); renderer.setPixelRatio(pr); ajusta(); } else if (nq === 2) { amb.sol.shadow.mapSize.setScalar(1024); amb.sol.shadow.map?.dispose(); amb.sol.shadow.map = null; } else { pr = .8; renderer.setPixelRatio(pr); ajusta(); } } S.fps = f; qn = qt = 0; }
+  qn++; qt += dr; if (qt > 1.5) { const f = qn / qt; S.fps = f; qn = qt = 0; if (S.pausa) return;   // mantém a fluidez: mexe primeiro na resolução interna, por último na sombra
+    if (f < 29) { if (cine.esc > .56) cine.esc = Math.max(.55, cine.esc - (f < 20 ? .18 : .08)); else if (nq < 1) { nq = 1; amb.sol.shadow.mapSize.setScalar(1024); amb.sol.shadow.map?.dispose(); amb.sol.shadow.map = null; } else if (nq < 2 && pr > 1) { nq = 2; pr = 1; renderer.setPixelRatio(pr); ajusta(); } } else if (f > 54 && cine.esc < 1) cine.esc = Math.min(1, cine.esc + .04); }
 }
 function tick(dr) {
   S.t0 = (S.t0 || 0) + dr; if (S.tAv && S.t0 > S.tAv) { $("aviso").className = ""; S.tAv = 0; }
@@ -297,7 +309,15 @@ function tick(dr) {
   camera(S.pausa || S.gira ? 0 : dr); cam.updateMatrixWorld(); frota.passo(cam); guias(); gente(dr); instrumentos(dr);
   const cp = S.modo === "capitao" || C.bordo || S.modo === "menu"; som.motor(cp ? "balsa" : "carro", cp ? Math.abs(b.alav) : clamp(Math.abs(C.v) / 9 + (T.gas ? .15 : 0), 0, 1), S.pausa || S.gira || S.modo === "menu" || S.fase === "fim" ? 0 : cp ? .10 + .05 * Math.abs(b.alav) : C.on ? .055 : 0, S.modo === "menu" ? .02 : .05 + S.mar * .05);
   if (!leve && INT.G.visible && (renderer.info.render.frame % 5 === 0)) { INT.G.visible = false; camE.position.copy(V(0, 1.45, -1.2)).applyMatrix4(INT.G.matrixWorld); camE.quaternion.copy(INT.G.quaternion); const sa = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(rtE); renderer.render(cena, camE); renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = sa; INT.G.visible = true; }
-  renderer.render(cena, cam);
+  const par = (nqd = nqd + 1) % 2 === 0; if (!par || faceK < 6 || leve) reflexo(); renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = par || S.manual || S.modo === "menu" || nqd < 4; cine.desenha(cena, cam, amb.clima, amb.dirSol, S.t0);
+}
+const farol = new THREE.SpotLight(0xfff0d2, 0, 60, .55, .8, 1.15); if (!leve) cena.add(farol, farol.target); farol.visible = false;
+function luzFarol() { if (leve || !farol.intensity) return; const c = S.modo === "motorista" && C.c; if (!c) { farol.position.set(0, -50, 0); return; } farol.position.set(C.x + Math.sin(C.h) * 1.9, C.c.y + .8, C.z + Math.cos(C.h) * 1.9); farol.target.position.set(C.x + Math.sin(C.h) * 14, C.c.y - .5, C.z + Math.cos(C.h) * 14); if (C.bordo) { farol.position.applyMatrix4(FB.G.matrixWorld); farol.target.position.applyMatrix4(FB.G.matrixWorld); } farol.target.updateMatrixWorld(); }
+function reflexo() { luzFarol();   // o cenário em volta refletido na lataria: uma face do cubo por vez
+  luzCarro.value = amb.clima === "noite" ? 1 : amb.clima === "chuva" ? .35 : 0; coatCarro.value = 1; const n = renderer.info.render.frame; if (leve && faceK > 5 && Math.floor(S.t0 * 60) % 5) return;
+  const p = S.modo === "motorista" && C.c ? V().setFromMatrixPosition(C.c.m) : V(FB.G.position.x, 2, FB.G.position.z - 6); if (S.modo === "motorista" && C.c && C.bordo) p.set(C.x, 1, C.z).applyMatrix4(FB.G.matrixWorld);
+  p.y += 1.6; camK.position.copy(p); camK.updateMatrixWorld(true); if (camK.coordinateSystem !== renderer.coordinateSystem) { camK.coordinateSystem = renderer.coordinateSystem; camK.updateCoordinateSystem(); }
+  const iv = INT.G.visible, sa = renderer.shadowMap.autoUpdate; INT.G.visible = false; coatCarro.value = 0; renderer.shadowMap.autoUpdate = false; const todas = faceK === 0 ? 6 : 1; for (let i = 0; i < todas; i++) { const f = faceK % 6; rtK.texture.generateMipmaps = f === 5; renderer.setRenderTarget(rtK, f); renderer.render(cena, camK.children[f]); faceK++; } renderer.setRenderTarget(null); renderer.shadowMap.autoUpdate = sa; INT.G.visible = iv; coatCarro.value = 1;
 }
 function ajusta() { const e = $("palco"), w = e.clientWidth, h = e.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
 addEventListener("resize", ajusta);
@@ -327,4 +347,4 @@ $("j-cap").onclick = () => comeca("capitao"); $("j-mot").onclick = () => comeca(
 document.addEventListener("visibilitychange", () => { if (document.hidden) { if (S.modo !== "menu") pausa(true); som.suspende(); } else som.volta(); });
 
 ajusta(); irMenu(); tick(.016); $("carrega").hidden = true; requestAnimationFrame(quadro);
-window.J3D = { S, b, C, T, pe, olhar, cam, tick, comeca, irMenu, renderer, frota, alavanca, trocaCam, carros: () => carros, slot: () => slot, lanchas, npc: () => npc, amb, cena, simula };
+window.J3D = { S, b, C, T, pe, olhar, cam, tick, comeca, irMenu, renderer, frota, alavanca, trocaCam, carros: () => carros, slot: () => slot, lanchas, npc: () => npc, amb, cena, simula, cine, INT, reflexo };
