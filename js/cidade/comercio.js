@@ -29,6 +29,7 @@ export function criaJogoComercio(ls) {
     get E() { return E; }, zera() { E = base(); salva(); },
     fala: () => {}, // (texto, pontos)
     soma(n, por) { E.pts += n; J.fala(por, n); salva(); },
+    multa(n) { E.pts = Math.max(0, E.pts - n); salva(); },
     etapa(k) { if (E.rot[k]) return; E.rot[k] = 1; J.soma(k === "praia" ? PONTOS.praia : PONTOS.etapa, "Roteiro: " + ROTEIRO.find((r) => r.k === k).t.toLowerCase()); },
     atual() { return ROTEIRO.find((r) => !E.rot[r.k]); },
     entra(l) { const dobro = l.par ? 2 : 1; if (!E.vis[l.id]) { E.vis[l.id] = 1; J.soma(PONTOS.visita * dobro, "Primeira visita" + (l.par ? " a parceiro (em dobro)" : "")); } if (!E.cats[l.c]) { E.cats[l.c] = 1; if (Object.keys(E.cats).length >= 5 && !E.pass) { E.pass = true; J.soma(PONTOS.passaporte, "Passaporte da Ilha: 5 tipos de comércio"); } } salva(); },

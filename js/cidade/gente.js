@@ -21,7 +21,7 @@ export async function criaGente(cena, leve, quais) {
       const m = new THREE.InstancedMesh(ge, mat, CAP[l]); m.customDepthMaterial = dep; m.castShadow = m.receiveShadow = true; m.frustumCulled = false; m.count = 0; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); cena.add(m); return { m, aF }; });
     tipos[g.id] = { ...g, lotes, rows };
   }));
-  const vivos = new Set(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), Y = V(0, 1, 0), U = V(1, 1, 1), P = V(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), esf = new THREE.Sphere(V(), 1.5), LONGE = leve ? 75 : 150, PERTO = leve ? 7 : 13;
+  const vivos = new Set(), M = new THREE.Matrix4(), q = new THREE.Quaternion(), eu = new THREE.Euler(0, 0, 0, "YXZ"), Y = V(0, 1, 0), U = V(1, 1, 1), P = V(), fr = new THREE.Frustum(), pm = new THREE.Matrix4(), esf = new THREE.Sphere(V(), 1.5), LONGE = leve ? 75 : 150, PERTO = leve ? 7 : 13;
   const linha = (t, p) => { const s = t.seq[p.seq], f = ((p.t / s[2]) % 1 + 1) % 1 * s[1], a = Math.floor(f); return [s[0] + a % s[1], s[0] + (a + 1) % s[1], f - a]; };
   return {
     ids: lista.map((g) => g.id), tipos, vivos,
@@ -31,7 +31,7 @@ export async function criaGente(cena, leve, quais) {
       pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); fr.setFromProjectionMatrix(pm); const n = {}; for (const k in tipos) n[k] = [0, 0];
       for (const p of vivos) {
         p.t += dt * (p.k || 1); if (p.mu < 1) p.mu = Math.min(1, p.mu + dt * 5); if (!p.vis) continue; const d = Math.hypot(p.x - cam.position.x, p.y - cam.position.y, p.z - cam.position.z); p.d = d; if (d > LONGE) continue; esf.center.set(p.x, p.y + .9, p.z); if (d > 6 && !fr.intersectsSphere(esf)) continue;
-        const t = tipos[p.id]; let l = d < PERTO ? 0 : 1; if (n[p.id][l] >= CAP[l]) { l = 1 - l; if (n[p.id][l] >= CAP[l]) continue; } const i = n[p.id][l]++, L = t.lotes[l]; M.compose(P.set(p.x, p.y, p.z), q.setFromAxisAngle(Y, p.h), U); L.m.setMatrixAt(i, M); const f = linha(t, p); if (p.mu < 1) L.aF.setXYZ(i, p.de, f[0], p.mu); else L.aF.setXYZ(i, f[0], f[1], f[2]);
+        const t = tipos[p.id]; let l = d < PERTO ? 0 : 1; if (n[p.id][l] >= CAP[l]) { l = 1 - l; if (n[p.id][l] >= CAP[l]) continue; } const i = n[p.id][l]++, L = t.lotes[l]; M.compose(P.set(p.x, p.y, p.z), p.tomba ? q.setFromEuler(eu.set(p.tomba, p.h, 0)) : q.setFromAxisAngle(Y, p.h), U); L.m.setMatrixAt(i, M); const f = linha(t, p); if (p.mu < 1) L.aF.setXYZ(i, p.de, f[0], p.mu); else L.aF.setXYZ(i, f[0], f[1], f[2]);
       }
       for (const k in tipos) tipos[k].lotes.forEach((L, l) => { L.m.count = n[k][l]; if (n[k][l]) { L.m.instanceMatrix.needsUpdate = true; L.aF.needsUpdate = true; } });
     },
