@@ -3,72 +3,71 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Capitão da Balsa: Jogo da Travessia de Ilhabela | VAIDEBALSA</title>
-<meta name="description" content="Capitão da Balsa: pegue a fila, pague a tarifa, embarque e atravesse o canal entre São Sebastião e Ilhabela desviando de lanchas e petroleiros. Jogo grátis do VAIDEBALSA para passar o tempo na fila.">
+<title>Capitão da Balsa 3D: Jogo da Travessia de Ilhabela | VAIDEBALSA</title>
+<meta name="description" content="Capitão da Balsa em 3D: pilote a FB-29 da cabine ou entre na balsa com o seu carro e atravesse o canal entre São Sebastião e Ilhabela. Jogo grátis do VAIDEBALSA.">
 <link rel="canonical" href="https://vaidebalsa.com.br/jogo.html">
-<meta property="og:title" content="Capitão da Balsa — jogo da travessia de Ilhabela">
-<meta property="og:description" content="Embarque os carros, enfrente vento, chuva e mar agitado e atraque a balsa no píer. Grátis no VAIDEBALSA.">
+<meta property="og:title" content="Capitão da Balsa 3D — jogo da travessia de Ilhabela">
+<meta property="og:description" content="Pilote a balsa ou embarque com o seu carro. Grátis no VAIDEBALSA.">
 <meta property="og:image" content="https://vaidebalsa.com.br/img/travessia.webp">
-<meta name="theme-color" content="#0A2C52">
+<meta name="theme-color" content="#071c36">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Montserrat:ital,wght@0,800;0,900;1,900&display=swap">
-<link rel="stylesheet" href="css/jogo.css?v=6">
+<link rel="stylesheet" href="css/jogo3d.css?v=2">
 </head>
 <body>
-<div class="app">
-  <header class="jtopo">
-    <a href="./" class="jvoltar" aria-label="Voltar ao VAIDEBALSA">← <b>VAIDE</b><i>BALSA</i></a>
-    <strong class="jtitulo">Capitão da Balsa</strong>
-    <button type="button" class="jbtn-mini" id="btn-menu" aria-label="Menu e pausa">☰</button>
-  </header>
+<main id="palco">
+  <canvas id="tela" aria-label="Jogo Capitão da Balsa em 3D"></canvas>
+  <div id="carrega"><b class="marca">VAIDE<i>BALSA</i></b><span></span><p>Preparando a travessia…</p></div>
 
-  <div class="palco" id="palco">
-    <canvas id="tela" aria-label="Jogo Capitão da Balsa"></canvas>
-
-    <div class="hud" id="hud" hidden>
-      <span class="chip" id="h-fase">🚗 Fila</span>
-      <span class="chip" id="h-vel">0 km/h</span>
-      <span class="chip" id="h-dist">📍 —</span>
-      <span class="chip" id="h-clima">🌊 —</span>
-      <span class="chip" id="h-pts">⭐ 0</span>
+  <section id="menu" hidden><div class="mc">
+    <a class="marca" href="./" aria-label="Voltar ao VAIDEBALSA">← VAIDE<i>BALSA</i></a>
+    <h1>Capitão <em>da Balsa</em></h1>
+    <p>A travessia de verdade, em 3D. Escolha de que lado você quer estar.</p>
+    <div class="modos">
+      <button class="modo" id="j-cap" type="button"><b>Sou o capitão</b><span>Assuma a cabine da FB-29 e atraque do outro lado.</span><small id="rec-c"></small></button>
+      <button class="modo az" id="j-mot" type="button"><b>Sou motorista</b><span>Pegue a fila, embarque o carro e atravesse.</span><small id="rec-m"></small></button>
     </div>
-    <div class="aviso" id="aviso" aria-live="polite"></div>
-    <div class="dica" id="dica" hidden><img src="img/mascote.webp" alt="" width="44" height="44"><p id="dica-txt"></p></div>
+    <p class="dica">📱 Jogue com o celular deitado</p>
+    <div class="lin"><span>Sair de</span><div class="seg" id="g-ori"><button type="button" data-v="ss" aria-pressed="true">São Sebastião</button><button type="button" data-v="ib" aria-pressed="false">Ilhabela</button></div></div>
+    <div class="lin"><span>Clima</span><div class="seg" id="g-cli"><button type="button" data-v="dia" aria-pressed="true">Sol</button><button type="button" data-v="tarde" aria-pressed="false">Pôr do sol</button><button type="button" data-v="chuva" aria-pressed="false">Chuva</button><button type="button" data-v="noite" aria-pressed="false">Noite</button><button type="button" data-v="real" aria-pressed="false">De agora</button></div></div>
+    <details class="mais"><summary>Mais opções</summary>
+    <div class="lin"><span>Seu carro</span><div class="seg" id="g-car"><button type="button" data-v="hatch" aria-pressed="true">Hatch</button><button type="button" data-v="seda" aria-pressed="false">Sedã</button><button type="button" data-v="suv" aria-pressed="false">SUV</button><button type="button" data-v="picape" aria-pressed="false">Picape</button></div></div>
+    <div class="lin"><span>Cor</span><div class="seg" id="g-cor"><button type="button" data-v="0xb01219" style="--c:#c4161e" aria-label="Vermelho" aria-pressed="true"></button><button type="button" data-v="0xf2f3f4" style="--c:#f2f3f4" aria-label="Branco" aria-pressed="false"></button><button type="button" data-v="0xb9bec4" style="--c:#a9aeb4" aria-label="Prata" aria-pressed="false"></button><button type="button" data-v="0x15171a" style="--c:#15171a" aria-label="Preto" aria-pressed="false"></button><button type="button" data-v="0x1d4d98" style="--c:#1d4d98" aria-label="Azul" aria-pressed="false"></button></div></div>
+    <label class="op"><input type="checkbox" id="o-ajuda" checked> Ajuda na direção (mais fácil)</label>
+    <label class="op"><input type="checkbox" id="o-calmo"> Modo calmo: mar leve, sem sustos</label>
+    <a class="leve" href="jogo-classico.html">Celular mais simples? Jogue a versão leve</a>
+    </details>
+    <p class="alerta">Motorista: jogue só com o carro parado e desligado.</p>
+  </div></section>
 
-    <!-- MENU -->
-    <section class="painel-jogo" id="tela-menu">
-      <img src="img/mascote.webp" alt="" width="84" height="84" class="j-mascote">
-      <h1>Capitão da <em>Balsa</em></h1>
-      <p>Pegue a fila, pague a tarifa, embarque o carro e atravesse o canal até o outro lado. É só <b>segurar para andar</b> e <b>soltar para frear</b>!</p>
-      <div class="j-escolha">
-        <button type="button" class="j-btn" data-origem="ss">Sair de <b>São Sebastião</b></button>
-        <button type="button" class="j-btn" data-origem="ib">Sair de <b>Ilhabela</b></button>
+  <div id="hud" hidden>
+    <div class="topo">
+      <div class="missao" aria-live="polite"><b id="obj-t"></b><span id="obj-s"></span></div>
+      <div class="dir">
+        <div class="bts"><button class="ic" id="b-vel" type="button" hidden aria-label="Acelerar o tempo">⏩</button><button class="ic" id="b-cam" type="button" aria-label="Trocar a câmera">🎥 <b></b></button><button class="ic" id="b-buz" type="button" aria-label="Buzina">📣</button><button class="ic" id="b-pausa" type="button" aria-label="Pausar">⏸</button></div>
+        <div class="num"><span id="vel"></span><span id="dist"></span><span>★ <b id="pts">0</b></span></div>
+        <canvas id="mapa" width="208" height="276" aria-hidden="true"></canvas>
       </div>
-      <label class="j-op"><input type="checkbox" id="op-real"> 🌦️ Clima de verdade (vento e mar de agora no canal)</label>
-      <label class="j-op"><input type="checkbox" id="op-calmo"> 🧩 Modo calmo (sem raios, sem sustos, mar mais leve)</label>
-      <p class="j-recorde" id="recorde"></p>
-      <p class="j-alerta">📵 Motorista: jogue só com o carro parado e desligado.</p>
-    </section>
-
-    <!-- RESULTADO -->
-    <section class="painel-jogo" id="tela-fim" hidden>
-      <h2 id="fim-tit">Chegou!</h2>
-      <ul class="fim-lista" id="fim-lista"></ul>
-      <p class="fim-total">Pontos da viagem: <b id="fim-pts">0</b></p>
-      <p class="fim-total">Total: <b id="fim-total">0</b> · Viagens: <b id="fim-viagens">0</b></p>
-      <button type="button" class="j-btn sol" id="btn-proxima">Próxima viagem</button>
-      <button type="button" class="j-btn" id="btn-voltar-menu">Menu</button>
-    </section>
+    </div>
+    <div id="aviso" role="status"></div><div id="pops" aria-hidden="true"></div>
+    <div id="atraca" hidden><div><span>Flutuante a <b id="at-d"></b></span><span id="at-a">⬆</span><b id="at-v"></b></div><div class="regua"><i id="at-m"></i></div></div>
+    <div class="cts" id="p-cap" hidden>
+      <div class="par"><button class="cb" id="c-esq" type="button" aria-label="Leme para a esquerda">◀</button><svg class="leme" id="leme-b" viewBox="0 0 64 64" aria-hidden="true"><g fill="none" stroke="#fff" stroke-width="4"><circle cx="32" cy="32" r="21"/><path d="M32 3v58M3 32h58M11.500 11.500l41 41M52.500 11.500l-41 41" stroke-width="3"/></g><circle cx="32" cy="6" r="5" fill="#FFC107"/></svg><button class="cb" id="c-dir" type="button" aria-label="Leme para a direita">▶</button></div>
+      <div style="position:relative"><span class="alavT" id="alav-t">NEUTRO</span><div id="alav" role="slider" aria-label="Alavanca do motor" aria-valuemin="-50" aria-valuemax="100" aria-valuenow="0"><div id="alav-r"><div id="alav-b"></div></div></div></div>
+    </div>
+    <div class="cts" id="p-mot" hidden>
+      <div class="par"><button class="cb" id="m-esq" type="button" aria-label="Virar à esquerda">◀</button><button class="cb" id="m-dir" type="button" aria-label="Virar à direita">▶</button></div>
+      <div class="par" style="align-items:flex-end"><button class="cb re" id="m-re" type="button">FREIA<br>RÉ</button><button class="cb gas" id="m-gas" type="button">ACELERA</button></div>
+    </div>
+    <div class="acaoL"><button id="b-acao" type="button" hidden></button></div>
   </div>
 
-  <div class="controles2" id="controles" hidden>
-    <div class="desvio" id="desvio" hidden><button type="button" id="btn-esq" aria-label="Desviar para a esquerda">⬅</button><button type="button" id="btn-dir" aria-label="Desviar para a direita">➡</button></div>
-    <button type="button" class="j-segurar" id="btn-segurar" aria-label="Segure para acelerar, solte para frear"><span id="seg-txt">SEGURE PARA ANDAR</span><small>solte para frear</small></button>
-    <div class="lado-dir"><button type="button" class="j-redondo acao" id="btn-acao" hidden>🔑</button><button type="button" class="j-redondo" id="btn-buzina" aria-label="Buzina">📣</button></div>
-  </div>
-</div>
-<script src="js/jogo.js?v=42"></script>
+  <div class="cx" id="gira" hidden><div><svg viewBox="0 0 120 90" aria-hidden="true"><rect class="cel" x="42" y="12" width="36" height="66" rx="6"/><path d="M96 24a44 44 0 0 1 0 42m0 0l-9-5m9 5l5-9"/></svg><h2>Vire o celular</h2><p class="recp">Com a tela deitada você vê melhor a estrada e o mar. Se não virar, desligue a trava de rotação do aparelho.</p><button class="b" id="g-pe" type="button">Jogar em pé mesmo</button></div></div>
+  <div class="cx" id="pausa" hidden><div><h2>Pausado</h2><button class="b sol" id="b-volta" type="button">Continuar</button><button class="b" id="b-som" type="button">🔊 Som ligado</button><button class="b" id="b-menu" type="button">Sair para o menu</button><p class="recp">No computador: setas ou WASD para dirigir, C câmera, B buzina.</p></div></div>
+  <div class="cx" id="fim" hidden><div><h2 id="fim-t"></h2><div class="est" id="fim-e"></div><ul id="fim-l"></ul><div class="tot"><span>Pontos</span><b id="fim-p"></b></div><p class="recp" id="fim-r"></p><button class="b sol" id="f-outra" type="button">Fazer a volta</button><button class="b" id="f-menu" type="button">Menu</button><button class="b" id="b-som2" type="button">🔊 Som ligado</button></div></div>
+</main>
+<script type="module" src="js/jogo3d.min.js?v=2"></script>
 </body>
 </html>
