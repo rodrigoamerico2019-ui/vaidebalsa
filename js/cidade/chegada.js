@@ -1,6 +1,7 @@
 // Chegada a Ilhabela refeita a partir das filmagens do Américo (26/12/2026) e do drone: flutuante, pontes, avenida, comércios, posto e o monumento Mapa de Ilhabela
 import { THREE, V, clamp, lerp, Montador, LISO, matAco, texTela, rnd } from "../jogo3d/base.js";
 import { pbr } from "./pbr.js";
+import { criaBarra } from "./barra.js";
 import { FLUT, ALTO, PATIOS } from "./reais.js";
 import { criaFB29, criaFB25, criaCatamara, coneGeo } from "../jogo3d/balsas.js";
 
@@ -144,6 +145,7 @@ export function criaChegada(cena, W, leve, gente) {
   const agentes = []; for (const [x, z, h, ca] of [[7.6, 25, 0, 0xc6e01c], [16.6, 40, 2.6, 0xf0641e], [12.6, 66, 2.8, 0xf0641e], [4, -42, 1.2, 0xf0f0ee], [24.8, -45, -1.4, 0xf0641e]]) { const k = agentes.length, p = gente.novo(gente.ids[(k * 2 + 1) % gente.ids.length], x, alt(x, z), z, h); { const v = new Montador(), c = new THREE.CylinderGeometry(.215, .20, .50, 20, 3, true); c.scale(1, 1, .72); v.add(c, ca, 0, 1.24, 0); for (const y of [1.10, 1.24]) { const f = new THREE.CylinderGeometry(.219, .216, .045, 20, 1, true); f.scale(1, 1, .73); v.add(f, 0xd9dcd4, 0, y, 0); } const m = v.malha(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, side: THREE.DoubleSide })); m.position.set(x, alt(x, z), z); m.rotation.y = h; G.add(m); p.colete = m; } agentes.push(p); }
 
   for (const [x, z, h] of [[-59.5, 386, 0], [-31, 409, .9]]) { const r = W.pertoRua(x, z, 12); if (!r) continue; const t = texTela(256, 384, (g) => { g.clearRect(0, 0, 256, 384); g.fillStyle = "rgba(240,240,236,.88)"; g.fillRect(0, 0, 256, 26); g.save(); g.scale(1, 2.6); txt(g, "PARE", 128, 86, 92, "rgba(240,240,236,.88)", 240); g.restore(); }), m = new THREE.Mesh(new THREE.PlaneGeometry(3, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, roughness: .8 })); m.position.set(r.x - 1.6, alt(r.x, r.z) + .03, r.z); m.rotation.y = Math.PI - h; m.receiveShadow = true; G.add(m); }
+  criaBarra({ W, M, G, pinta, prisma, ret, duasAguas, lateral, txt, vitrine, grao });
   planosUV(); const m1 = M.malha(LISO), m2 = F.malha(aco); m2.position.y = FLUT - 1; G.add(m1, m2); G.traverse((o) => { if (o.isMesh) o.updateMatrix(); });
   let na = -1; return { G, passo(t, n) { for (const p of agentes) if (p.queda || p.colete._t) { const m = p.colete; m._t = !!p.queda; m.position.set(p.x, p.y, p.z); m.rotation.set(p.tomba || 0, p.h, 0, "YXZ"); m.updateMatrix(); } if (Math.abs(n - na) > .01) { na = n; for (const [m, k] of acesos) m.emissiveIntensity = n * k; } } };
 }

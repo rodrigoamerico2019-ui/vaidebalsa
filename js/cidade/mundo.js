@@ -2,7 +2,7 @@
 import { THREE, V, clamp, lerp, passo, Montador, LISO, texTela } from "../jogo3d/base.js";
 import { pbr, relevoDe, RUIDO } from "./pbr.js";
 import { CASAS, PARCEIROS } from "./cores.js";
-import { EXTRAS, NOMES, REFEITOS, FORMA, CAIS, PLANTAS, MUDOS, PATIOS } from "./reais.js";
+import { EXTRAS, NOMES, REFEITOS, FORMA, CAIS, PLANTAS, MUDOS, PATIOS, PORTAS, PISOS } from "./reais.js";
 
 const T = 160, IMG = "img/cidade/";
 export const CARRO = new Set(["secondary", "tertiary", "residential", "living_street", "unclassified", "secondary_link", "tertiary_link", "service"]);
@@ -49,6 +49,7 @@ export async function criaMundo(cena, leve, diz = () => {}) {
     const L = ruas.filter((r) => ve(r.bb, 12)), tr = (r, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); r.p.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
     for (const r of L) if (r.c === 2) tr(r, r.w, "#0000d0");
     const td = (r, d, w, c) => { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); des(r, d).forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.stroke(); };
+    for (const [c, e] of PISOS) { if (!ve(cx(e), 1)) continue; g.fillStyle = c; g.beginPath(); e.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.fill(); }
     for (const r of L) if (r.e) td(r, Math.sign(r.e) * 1.3, r.w + 2.6, "#00ff00"); else if (r.carro && r.c !== 2) tr(r, r.w + (r.k === "service" ? .6 : r.k === "secondary" ? 5 : 3.6), "#00ff00");
     for (const r of L) if (!r.carro && r.c !== 2) tr(r, r.w, r.k === "cycleway" ? "#00ffff" : "#00ff00");
     for (const e of est) { const b = cx(e); if (!ve(b, 1)) continue; g.fillStyle = "#e00000"; g.beginPath(); e.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.fill(); }
@@ -109,7 +110,7 @@ export async function criaMundo(cena, leve, diz = () => {}) {
   // ---------- prédios
   diz("Construindo 5.114 prédios…"); await new Promise((r) => setTimeout(r, 20));
   for (const k in FORMA) mp.pred[k][3] = FORMA[k].flatMap(([x, z]) => [x * 10, z * 10]);
-  const lojas = mp.lojas.filter((l) => NOMES[l.n] !== null).map((l) => ({ ...l, n: NOMES[l.n] || l.n })).map((l, i) => ({ ...l, id: i, par: PARCEIROS.find((p) => l.n.includes(p.n)) || null }));
+  const lojas = mp.lojas.filter((l) => NOMES[l.n] !== null).map((l) => ({ ...l, n: NOMES[l.n] || l.n })).map((l) => { const p = PORTAS[l.n]; return { ...l, ...(p && { x: p[0], z: p[1], nx: p[2], nz: p[3] }), mudo: MUDOS.has(l.n) }; }).map((l, i) => ({ ...l, id: i, par: PARCEIROS.find((p) => l.n.includes(p.n)) || null }));
   const semPonto = [...PARCEIROS.filter((p) => p.x !== undefined && !lojas.some((l) => l.par === p)).map((p) => [p.nome, p.c, p.x, p.z, p]), ...EXTRAS];
   for (const [n, c, X, Z, par] of semPonto) {   // comércio sem parede definida no mapa: usa a parede livre mais próxima
     let m = null, bd = par ? 60 : 34; mp.pred.forEach(([, , , f], b) => { if (Math.abs(f[0] / 10 - X) > 160 || Math.abs(f[1] / 10 - Z) > 200) return; const g = pol(f); g.forEach((a, i) => { const q = g[(i + 1) % g.length], l = Math.hypot(q[0] - a[0], q[1] - a[1]); if (l < 3.4) return; const u = l < 12 ? .5 : clamp(((X - a[0]) * (q[0] - a[0]) + (Z - a[1]) * (q[1] - a[1])) / l / l, 4 / l, 1 - 4 / l), x = a[0] + (q[0] - a[0]) * u, z = a[1] + (q[1] - a[1]) * u, nx = (q[1] - a[1]) / l, nz = -(q[0] - a[0]) / l; if (lojas.some((o) => Math.hypot(o.x - x, o.z - z) < 5)) return; const r = pertoRua(x, z, 40); if (!r) return; const fr = ((r.x - x) * nx + (r.z - z) * nz) / (r.d || 1), d = Math.hypot(x - X, z - Z) + (1 - fr) * 14; if (d < bd) { bd = d; m = { n, c, x, z, nx, nz, L: Math.min(l, 12), Lp: l, b, id: 900 + lojas.length, par: par || null, mudo: MUDOS.has(n) }; } }); }); if (m) lojas.push(m); }
