@@ -2,7 +2,8 @@
 import { THREE, V, clamp, lerp, passo as suav, Montador, LISO } from "./base.js";
 import { criaAmbiente, criaEsteira, CLIMAS } from "./ambiente.js";
 import { criaFrota, criaInterior, motoGeo, CORES, DIM } from "./carros.js";
-import { criaFB29, criaFB25, criaChata, criaCatamara, criaLancha, criaVeleiro, criaPetroleiro, pessoa } from "./balsas.js";
+import { criaFB29, criaFB25, criaChata, criaPetroleiro, pessoa } from "./balsas.js";
+import { criaLanchaConsole, criaLanchaCabine, criaTraineira, criaVeleiroReal, criaCatamaraReal, criaPassageiros, criaRebocador, ESPUMA } from "./barcos.js";
 import { criaTerminal, alturaChao, Y_CONV, Y_RUA } from "./terminal.js";
 
 const $ = (i) => document.getElementById(i), Q = new URLSearchParams(location.search);
@@ -17,13 +18,13 @@ const amb = criaAmbiente(cena, renderer, leve); amb.D = D;
 import { criaSom } from "./som.js"; const som = criaSom();
 
 // ---------- mundo ----------
-const FB = criaFB29(), F25 = criaFB25(), CH = criaChata(), CAT = criaCatamara(), PET = criaPetroleiro(), PET2 = criaPetroleiro(0x1d2430);
-for (const o of [FB, F25, CH, CAT, PET, PET2]) { o.G.rotation.order = "YXZ"; cena.add(o.G); }
-PET.G.position.set(620, 0, 640); PET.G.rotation.y = 1.45; PET2.G.position.set(1050, 0, 500); PET2.G.rotation.y = 1.62;
-const TERM = { ss: criaTerminal("ss", leve), ib: criaTerminal("ib", leve) }; cena.add(TERM.ss.G, TERM.ib.G);
+const FB = criaFB29(), F25 = criaFB25(), CH = criaChata(), CAT = criaCatamaraReal(), PAS = criaPassageiros(), PET = criaPetroleiro(), PET2 = criaPetroleiro(0x1d2430);
+for (const o of [FB, F25, CH, CAT, PAS]) { o.G.rotation.order = "YXZ"; cena.add(o.G); }
+const TERM = { ss: criaTerminal("ss", leve), ib: criaTerminal("ib", leve) }; cena.add(TERM.ss.G, TERM.ib.G); amb.faixas.push(TERM.ss.faixa, TERM.ib.faixa);
+PET.G.position.set(575, 0, 606); PET.G.rotation.y = -Math.PI / 2; PET2.G.position.set(1150, 0, 470); PET2.G.rotation.y = 1.62; TERM.ss.G.add(PET.G, PET2.G); { const r = criaRebocador(), q = criaRebocador(); r.G.position.set(418, 0, 640); r.G.rotation.y = 2.2; q.G.position.set(700, 0, 650); q.G.rotation.y = -2.6; TERM.ss.G.add(r.G, q.G); }
 const frota = criaFrota(cena, 110, leve);
-const lanchas = [criaLancha(), criaLancha(0x173a63), criaVeleiro(), criaLancha(0xf3e3c0)]; lanchas.forEach((l) => { l.G.rotation.order = "YXZ"; cena.add(l.G); });
-const est = { fb: criaEsteira(cena, 13, 40), f25: criaEsteira(cena, 16, 34), ch: criaEsteira(cena, 13, 34), cat: criaEsteira(cena, 6, 22), l: lanchas.map(() => criaEsteira(cena, 2.6, 13)) };
+const lanchas = [criaLanchaCabine(), criaLanchaConsole({ dois: true, faixa: 0x1f4f8f }), criaVeleiroReal(), criaLanchaConsole({ faixa: 0xd8dde1, cor: 0xf6f7f8, toldo: 0x24497a, fundo: 0x7a1f24, gente: 0x2c8f6b }), criaTraineira()]; lanchas.forEach((l) => { l.G.rotation.order = "YXZ"; cena.add(l.G); });
+const est = { fb: criaEsteira(cena, 13, 40), f25: criaEsteira(cena, 16, 34), ch: criaEsteira(cena, 13, 34), cat: criaEsteira(cena, 6, 22), pas: criaEsteira(cena, 4.6, 18), l: lanchas.map((l) => criaEsteira(cena, l.B * .95, l.bg ? 15 : 9)) };
 // motos e gente a bordo
 { const cs = [0xb01219, 0x17191c, 0x1d3d78, 0xe9ebec, 0x17191c, 0xf0561a]; const M = new Montador(), e = new THREE.Matrix4(); cs.concat(cs).forEach((c, i) => { const g = motoGeo(c).geo(); e.makeRotationY(.5).setPosition(6.55, .02, 12 - i * 1.75); M.addM(g, null, e); }); FB.G.add(M.malha(LISO)); }
 const pax = []; for (const [x, z, h, c] of [[2.6, 24.6, 0, 0xc8342c], [1.6, 24.9, .3, 0xf0f0ec], [-.2, 24.7, -.2, 0x3f7fc4], [5.6, 17, 1.4, 0xf0c94a], [5.7, 15.6, 1.8, 0x2c8f6b], [-2.7, 24.6, .1, 0x8e5bb0]]) { const p = pessoa({ camisa: c, calca: 0x32405a, bermuda: true, pele: [0xb98563, 0x8a5a3c, 0xd9a47f][pax.length % 3], cabelo: [0x2a1c14, 0x5a3a20, 0x15110f][pax.length % 3] }); p.G.position.set(x, .02, z); p.G.rotation.y = h; FB.G.add(p.G); pax.push(p); }
@@ -60,8 +61,9 @@ function prepara() {
   frota.limpa(); carros = []; posicionaTerminais(); amb.aplicar(S.clima, S.mar); for (const k in TERM) TERM[k].luzes.visible = S.clima === "noite" || S.clima === "tarde";
   Object.assign(b, { x: 0, z: ATR, h: 0, v: 0, w: 0, alav: 0, leme: 0, rol: 0, arf: 0 });
   carga(F25, 10); carga(CH, 6);
-  npc = { f25: { x: 105, z: D - 260, h: Math.PI, v: 5.2 }, ch: { x: -95, z: 300, h: 0, v: 4.4 }, cat: { x: -260, z: 520, h: 1.25, v: 6 } };
-  const n = S.calmo ? 2 : 4; lanchas.forEach((l, i) => { l.on = i < n; l.G.visible = l.on; const s = i % 2 ? 1 : -1; Object.assign(l, { x: s * (170 + i * 45), z: 320 + i * 125, h: -s * (Math.PI / 2) + (i - 1.5) * .12, v: i === 2 ? 3.2 : 6.5 + i, esp: 0, perto: 0 }); });
+  npc = { f25: { c: 37, l2: 10, x: 105, z: D - 260, h: Math.PI, v: 5.2 }, ch: { c: 24, l2: 13, x: -95, z: 300, h: 0, v: 4.4 }, cat: { c: 14, l2: 4.4, x: -260, z: 520, h: 1.25, v: 6 }, pas: { c: 9, l2: 3, x: 175, z: 215, h: -.16, v: 4.6 } };
+  { const k = { noite: .13, tarde: .85, chuva: .82 }[S.clima] || 1; ESPUMA.color.setScalar(k); for (const e of [est.fb, est.f25, est.ch, est.cat, est.pas, ...est.l]) e.malha.material.uniforms.luz.value = k; }
+  const n = S.calmo ? 3 : 5; lanchas.forEach((l, i) => { l.on = i < n; l.G.visible = l.on; const s = i % 2 ? 1 : -1; const h = -s * (Math.PI / 2) + (i - 1.5) * .09; Object.assign(l, { x: s * (150 + i * 36), z: 310 + i * 108, h, ha: h, g: 0, v: [7, 7.6, 3, 8.6, 3.4][i], esp: 0, perto: 0, bateu: 0, av: 0 }); });
   for (const k in est) (Array.isArray(est[k]) ? est[k] : [est[k]]).forEach((e) => e.limpar()); poeBarcos(0);
   // filas de carros parados nas ruas
   for (const [tz, d] of [[0, 1], [D, -1]]) for (let i = 0; i < (leve ? 14 : 24); i++) { const c = frota.sorteia(null); c.x = d * -7.1; c.z = tz - d * (16 + i * 7.3); c.h = d > 0 ? 0 : Math.PI; c.y = Y_RUA + .01; c.fixo = true; frota.desenha(c); }
@@ -99,12 +101,26 @@ function poeBarcos(dt) {
   const doca = b.z < ATR + .5 || b.z > RUMO - .5, k = doca ? .12 : 1;
   FB.G.position.set(b.x, Y_CONV + amb.alturaOnda(b.x, b.z, S.t) * .35 * k, b.z); FB.G.rotation.set(b.arf + Math.sin(S.t * .8) * .010 * S.mar * k, b.h, b.rol + Math.sin(S.t * .62) * .015 * S.mar * k); FB.G.updateMatrixWorld(true);
   if (!npc.f25) return;
-  for (const [o, n, y, e] of [[F25, npc.f25, Y_CONV, est.f25], [CH, npc.ch, Y_CONV, est.ch], [CAT, npc.cat, .1, est.cat]]) {
-    n.x += Math.sin(n.h) * n.v * dt; n.z += Math.cos(n.h) * n.v * dt; if (n.z < 130 && Math.cos(n.h) < 0) { n.v = Math.max(0, n.v - dt * .5); } if (n.z > D - 130 && Math.cos(n.h) > 0) n.v = Math.max(0, n.v - dt * .5); if (n.x > 420) n.h -= dt * .1;
+  for (const [o, n, y, e] of [[F25, npc.f25, Y_CONV, est.f25], [CH, npc.ch, Y_CONV, est.ch], [CAT, npc.cat, .1, est.cat], [PAS, npc.pas, .05, est.pas]]) {
+    n.x += Math.sin(n.h) * n.v * dt; n.z += Math.cos(n.h) * n.v * dt; if (n.z < 130 && Math.cos(n.h) < 0) { n.v = Math.max(0, n.v - dt * .5); } if (n.z > D - 130 && Math.cos(n.h) > 0) n.v = Math.max(0, n.v - dt * .5); if (n.x > 360) n.h -= dt * .1; if (n.x < -330 && Math.sin(n.h) < 0) n.h += dt * .1;
     poe(o, n, y, dt, .5); o.G.updateMatrixWorld(true); const q = o.L / 2 - 1; e.passo(dt, n.x - Math.sin(n.h) * q, n.z - Math.cos(n.h) * q, n.h, n.v);
   }
-  lanchas.forEach((l, i) => { if (!l.on) return; const v = l.v * (l.esp > 0 ? 1.7 : 1); l.esp -= dt; l.x += Math.sin(l.h) * v * dt; l.z += Math.cos(l.h) * v * dt; if (Math.abs(l.x) > 300 && l.x * Math.sin(l.h) > 0) { l.h += Math.PI; l.z = clamp(b.z + 190 + Math.random() * 180, 250, D - 180); l.perto = 0; l.bateu = 0; }
-    poe(l, l, .05, dt, 1.8); if (i !== 2) l.G.rotation.x -= .06; est.l[i].passo(dt, l.x - Math.sin(l.h) * 4, l.z - Math.cos(l.h) * 4, l.h, v); });
+  const grandes = [b, npc.f25, npc.ch, npc.cat, npc.pas];
+  lanchas.forEach((l, i) => {
+    if (!l.on) return; l.esp -= dt; let v = l.v * (l.esp > 0 ? 1.6 : 1);
+    if (Math.abs(l.x) > 300 && l.x * Math.sin(l.ha) > 0) {   // volta em curva aberta, mirando a frente da balsa
+      const zt = clamp(b.z + 170 + Math.random() * 190, 260, D - 190); l.ha = Math.atan2(-l.x, zt - l.z); l.perto = 0; l.bateu = 0; }
+    if (l.z < 235 && Math.cos(l.ha) < 0 || l.z > D - 165 && Math.cos(l.ha) > 0) l.ha = Math.PI - l.ha;
+    for (const o of grandes) { const ox = l.x - o.x, oz = l.z - o.z, hc = Math.cos(o.h), hs = Math.sin(o.h), fo = ox * hs + oz * hc, so = ox * hc - oz * hs, mc = (o.c || 27), fg = Math.hypot(Math.max(0, Math.abs(fo) - mc), so) - (o.l2 || 8);
+      if (fg < (o !== b ? 24 : S.modo === "capitao" ? 10 : 36)) { const k = so < 0 ? -1 : 1; l.ha = Math.atan2(hc * k + hs * Math.sign(fo) * .5, -hs * k + hc * Math.sign(fo) * .5); v = l.v; continue; }   // abre para não encostar no casco
+      if (o === b && !(l.esp > 0)) { if (fg < 42 && Math.abs(fo) < mc + 4 && -(ox * Math.sin(l.h) + oz * Math.cos(l.h)) > 0) v *= .12; continue; } const dx = o.x - l.x, dz = o.z - l.z, f = dx * Math.sin(l.h) + dz * Math.cos(l.h), s = dx * Math.cos(l.h) - dz * Math.sin(l.h); if (f > 0 && f < 75 && Math.abs(s) < 34) v *= clamp((f - 34) / 45, .12, 1); }   // dá passagem
+    for (const o of lanchas) if (o !== l && o.on) { const dx = o.x - l.x, dz = o.z - l.z, f = dx * Math.sin(l.h) + dz * Math.cos(l.h); const dd = Math.hypot(dx, dz); if (dd < 38) { l.ha = Math.atan2(-dx, -dz); if (f > 0) v *= .55; } else if (f > 0 && dd < 60) v *= .6; }
+    l.va = l.va === undefined || !dt ? v : l.va + clamp(v - l.va, -3 * dt, 2 * dt); v = l.va;
+    const d = Math.atan2(Math.sin(l.ha - l.h), Math.cos(l.ha - l.h)), w = clamp(d * .9, -1, 1) * (l.bg ? .42 : .22); l.h += w * dt; l.g += (w - l.g) * Math.min(1, dt * 2);
+    l.x += Math.sin(l.h) * v * dt; l.z += Math.cos(l.h) * v * dt; poe(l, l, .05, dt, l.bg ? 1.5 : 1.2); l.G.rotation.z -= l.g * (l.bg ? .55 : .1);
+    if (l.bg) { const k = clamp(v / 8, 0, 1.15); l.G.rotation.x -= .075 * k + Math.sin(S.t * 5.2 + i * 2) * .012 * k; l.G.position.y += .10 * k + Math.abs(Math.sin(S.t * 2.6 + i)) * .07 * k; l.bg.visible = k > .35; l.bg.scale.set(1, k * (.85 + .2 * Math.sin(S.t * 13 + i)), 1); }
+    est.l[i].passo(dt, l.x - Math.sin(l.h) * l.L * .46, l.z - Math.cos(l.h) * l.L * .46, l.h, v);
+  });
   est.fb.passo(dt, b.x - Math.sin(b.h) * 26.5 * Math.sign(b.v || 1), b.z - Math.cos(b.h) * 26.5 * Math.sign(b.v || 1), b.h, Math.abs(b.v) + (b.alav && doca ? 1 : 0));
   // fumaça
   fumT -= dt; if (fumT < 0 && (Math.abs(b.alav) > .15 || S.modo === "menu")) { fumT = .16; const f = fum[fumI++ % fum.length], p = FB.fumaca[fumI % 2].clone().applyMatrix4(FB.G.matrixWorld); f.t = 0; f.p = p; f.s.visible = true; }
@@ -133,7 +149,7 @@ function passoCapitao(dt) {
     $("atraca").hidden = dist > 230; if (dist <= 230) { $("at-d").textContent = Math.max(0, Math.round(dist)) + " m"; $("at-m").style.left = clamp(50 + (-b.x - Math.sin(b.h) * dist * .0) * 3.2, 3, 97) + "%"; $("at-m").className = Math.abs(b.x) < 3 ? "ok" : ""; const v = $("at-v"); v.textContent = nos(b.v); v.className = b.v > lim ? "ruim" : "ok"; $("at-a").style.transform = `rotate(${(b.h * 57.3 * 2).toFixed(1)}deg)`; }
     if (dist < 110 && b.v > 6) uma("rap", () => { aviso("Muito rápido! Recue a alavanca", "ruim"); });
     // outros barcos
-    lanchas.forEach((l) => { if (!l.on) return; const dx = l.x - b.x, dz = l.z - b.z, f = dx * Math.sin(b.h) + dz * Math.cos(b.h), s = dx * Math.cos(b.h) - dz * Math.sin(b.h), d = Math.hypot(Math.max(0, Math.abs(f) - 27), Math.max(0, Math.abs(s) - 8)); if (d < 90 && f > 0 && !l.av) { l.av = 1; aviso("Embarcação cruzando à frente!", "ruim", 2); } if (d > 150) l.av = 0; if (d < 1.8 && !l.bateu) { l.bateu = 1; l.h += Math.PI * .6; l.esp = 5; S.batidas++; pt("Encostou em uma embarcação", -30); b.v *= .5; tremor(.5); aviso("Batida! Observe quem cruza a proa", "ruim"); } else if (d < 9 && !l.perto && dist > 150) { l.perto = 1; pt("Passou perto demais", -8); } });
+    lanchas.forEach((l) => { if (!l.on) return; const dx = l.x - b.x, dz = l.z - b.z, f = dx * Math.sin(b.h) + dz * Math.cos(b.h), s = dx * Math.cos(b.h) - dz * Math.sin(b.h), d = Math.hypot(Math.max(0, Math.abs(f) - 27), Math.max(0, Math.abs(s) - 8)); if (d < 90 && f > 0 && !l.av) { l.av = 1; aviso("Embarcação cruzando à frente!", "ruim", 2); } if (d > 150) l.av = 0; if (d < 1.8 && !l.bateu) { l.bateu = 1; l.ha = Math.atan2(dx, dz); l.va = 1; l.esp = 5; S.batidas++; pt("Encostou em uma embarcação", -30); b.v *= .5; tremor(.5); aviso("Batida! Observe quem cruza a proa", "ruim"); } else if (d < 9 && !l.perto && dist > 150) { l.perto = 1; pt("Passou perto demais", -8); } });
     for (const [n, L, B] of [[npc.f25, 37, 10], [npc.ch, 23, 14]]) if (Math.abs(n.x - b.x) < B + 8 && Math.abs(n.z - b.z) < L + 27) { const s = Math.sign(b.x - n.x) || 1; b.x += s * dt * 6; uma("b" + L, () => { S.batidas++; pt("Encostou em outra balsa", -30); tremor(.5); aviso("Cuidado com a outra balsa!", "ruim"); }); }
     if (Math.abs(b.w) * Math.abs(b.v) > .72) uma("curva" + (S.tv / 20 | 0), () => { pt("Curva brusca", -5); aviso("Suave no leme! Há carros a bordo", "ruim"); });
     if (dist <= 0) {
@@ -249,7 +265,7 @@ function radar(g, w, h, esc, fundo) {
   g.fillStyle = "#4b6b38"; let p = P(0, 0); if (p[1] < h) g.fillRect(0, p[1], w, h); p = P(0, D); if (p[1] > 0) g.fillRect(0, 0, w, p[1]); g.fillStyle = "#d9c9a5"; for (const z of [12, D - 40]) { const q = P(34, z + 28); g.fillRect(q[0], q[1], 68 * esc, 28 * esc); }
   g.setLineDash([4, 5]); g.strokeStyle = "rgba(255,193,7,.75)"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(...P(0, ATR)); g.lineTo(...P(0, RUMO)); g.stroke(); g.setLineDash([]);
   const barco = (x, z, r, l, a, cor) => { const q = P(x, z); g.save(); g.translate(q[0], q[1]); g.rotate(-r); g.fillStyle = cor; const L = Math.max(l * esc, 6), B = Math.max(a * esc, 3.4); g.beginPath(); g.moveTo(0, -L / 2); g.lineTo(B / 2, -L / 4); g.lineTo(B / 2, L / 2); g.lineTo(-B / 2, L / 2); g.lineTo(-B / 2, -L / 4); g.fill(); g.restore(); };
-  if (npc.f25) { barco(npc.f25.x, npc.f25.z, npc.f25.h, 74, 20, "#9fc2ff"); barco(npc.ch.x, npc.ch.z, npc.ch.h, 46, 20, "#9fc2ff"); barco(npc.cat.x, npc.cat.z, npc.cat.h, 30, 9, "#dfe9f2"); } for (const l of lanchas) if (l.on) barco(l.x, l.z, l.h, 9, 3, "#ff6a5a"); barco(b.x, b.z, b.h, 54, 16, "#ffc107");
+  if (npc.f25) { barco(npc.f25.x, npc.f25.z, npc.f25.h, 74, 20, "#9fc2ff"); barco(npc.ch.x, npc.ch.z, npc.ch.h, 46, 20, "#9fc2ff"); barco(npc.cat.x, npc.cat.z, npc.cat.h, 30, 9, "#dfe9f2"); barco(npc.pas.x, npc.pas.z, npc.pas.h, 18, 6, "#dfe9f2"); } for (const l of lanchas) if (l.on) barco(l.x, l.z, l.h, 9, 3, "#ff6a5a"); barco(b.x, b.z, b.h, 54, 16, "#ffc107");
 }
 function pedais() { const a = S.modo === "motorista" && C.bordo && !pe.on; if ($("p-mot").classList.contains("so") !== a) $("p-mot").classList.toggle("so", a); const t = pe.on ? "ANDAR" : "ACELERA", r = pe.on ? "VOLTAR" : "FREIA RÉ"; if ($("m-gas").textContent !== t) { $("m-gas").textContent = t; $("m-re").textContent = r; } }
 let tI = 0; const mp = $("mapa"), mg = mp.getContext("2d");
@@ -257,7 +273,7 @@ function instrumentos(dt) {
   tI -= dt; if (tI > 0 || S.modo === "menu") return; tI = .12; const cap = S.modo === "capitao"; pedais();
   $("vel").innerHTML = cap || C.bordo ? `<b>${(Math.abs(b.v) * NOS).toFixed(0)}</b> nós` : `<b>${Math.round(Math.abs(C.v) * 3.6)}</b> km/h`; const d = Math.max(0, Math.round((RUMO - b.z) * 2.4 / .865 / 10) * 10); $("dist").textContent = b.z > RUMO - 1 ? "Atracada" : d >= 1000 ? (d / 1000).toFixed(1).replace(".", ",") + " km" : d + " m"; $("pts").textContent = S.pts; $("leme-b").style.transform = `rotate(${b.leme * 130}deg)`;
   if (cap || C.bordo) { mp.hidden = false; radar(mg, mp.width, mp.height, .30); } else mp.hidden = true;
-  if (cap && S.cam === 0) { FB.cab.timao.rotation.z = b.leme * 2.4; FB.cab.man.forEach((g) => { g.rotation.x = b.alav * .75; }); const [a, q] = FB.cab.telas, g = a.c.getContext("2d"); radar(g, 384, 256, .42); g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, 384, 40); g.fillStyle = "#fff"; g.font = "700 24px Arial"; g.textAlign = "left"; g.fillText(nos(b.v), 12, 28); g.textAlign = "right"; g.fillText($("dist").textContent, 372, 28); a.tx.needsUpdate = true; const r = q.c.getContext("2d"); r.fillStyle = "#04140c"; r.fillRect(0, 0, 384, 256); r.strokeStyle = "#1c6b43"; for (let i = 1; i < 5; i++) { r.beginPath(); r.arc(192, 128, i * 29, 0, 7); r.stroke(); } const an = S.t * 2.2; r.strokeStyle = "#5dff9f"; r.lineWidth = 3; r.beginPath(); r.moveTo(192, 128); r.lineTo(192 + Math.sin(an) * 118, 128 - Math.cos(an) * 118); r.stroke(); r.lineWidth = 1.5; r.fillStyle = "#5dff9f"; for (const o of [npc.f25, npc.ch, npc.cat, ...lanchas]) { const dx = -(o.x - b.x) * .32, dz = -(o.z - b.z) * .32; if (Math.hypot(dx, dz) < 118) { r.beginPath(); r.arc(192 + dx, 128 + dz, 5, 0, 7); r.fill(); } } q.tx.needsUpdate = true; }
+  if (cap && S.cam === 0) { FB.cab.timao.rotation.z = b.leme * 2.4; FB.cab.man.forEach((g) => { g.rotation.x = b.alav * .75; }); const [a, q] = FB.cab.telas, g = a.c.getContext("2d"); radar(g, 384, 256, .42); g.fillStyle = "rgba(0,0,0,.55)"; g.fillRect(0, 0, 384, 40); g.fillStyle = "#fff"; g.font = "700 24px Arial"; g.textAlign = "left"; g.fillText(nos(b.v), 12, 28); g.textAlign = "right"; g.fillText($("dist").textContent, 372, 28); a.tx.needsUpdate = true; const r = q.c.getContext("2d"); r.fillStyle = "#04140c"; r.fillRect(0, 0, 384, 256); r.strokeStyle = "#1c6b43"; for (let i = 1; i < 5; i++) { r.beginPath(); r.arc(192, 128, i * 29, 0, 7); r.stroke(); } const an = S.t * 2.2; r.strokeStyle = "#5dff9f"; r.lineWidth = 3; r.beginPath(); r.moveTo(192, 128); r.lineTo(192 + Math.sin(an) * 118, 128 - Math.cos(an) * 118); r.stroke(); r.lineWidth = 1.5; r.fillStyle = "#5dff9f"; for (const o of [npc.f25, npc.ch, npc.cat, npc.pas, ...lanchas.filter((l) => l.on)]) { const dx = -(o.x - b.x) * .32, dz = -(o.z - b.z) * .32; if (Math.hypot(dx, dz) < 118) { r.beginPath(); r.arc(192 + dx, 128 + dz, 5, 0, 7); r.fill(); } } q.tx.needsUpdate = true; }
   if (INT.G.visible) INT.tela(C.v, C.on, C.bordo ? "Travessia|" + $("dist").textContent : S.fase === "fila" ? "Fila da balsa|FB-29" : nome(dest()));
 }
 function guias() {
@@ -294,7 +310,7 @@ const TEC = { ArrowLeft: "esq", a: "esq", ArrowRight: "dir", d: "dir", ArrowUp: 
 addEventListener("keydown", (e) => { const k = TEC[e.key] || TEC[e.key.toLowerCase()]; if (S.modo === "menu") return; if (k) { T[k] = 1; e.preventDefault(); } else if (!e.repeat) { if (e.key === "c" || e.key === "C") trocaCam(); if (e.key === "b" || e.key === "B" || e.key === "h") buzina(); if (e.key === "Escape" || e.key === "p") pausa(); if ((e.key === "Enter" || e.key === " ") && !$("b-acao").hidden && document.activeElement !== $("b-acao")) { e.preventDefault(); S.acao && S.acao(); } } });
 addEventListener("keyup", (e) => { const k = TEC[e.key] || TEC[e.key.toLowerCase()]; if (k) T[k] = 0; }); addEventListener("blur", () => { for (const k in T) T[k] = 0; });
 function trocaCam() { if (pe.on) return; S.cam = (S.cam + 1) % 3; olhar.y = olhar.p = 0; camBotao(); }
-function buzina() { const cp = S.modo === "capitao"; som.buzina(cp ? "balsa" : "carro", S.calmo); if (cp) { let n = 0; for (const l of lanchas) if (l.on && !(l.esp > 0) && Math.hypot(l.x - b.x, l.z - b.z) < 210) { l.esp = 7; const ff = Math.sign((l.x - b.x) * Math.sin(l.h)); if (ff < 0 && Math.abs(l.x - b.x) < 120) l.h += Math.PI; n++; } if (n) uma("bz" + (S.tv / 25 | 0), () => { pt("Alertou com a buzina", 5); aviso("A lancha viu você e abriu caminho", "bom"); }); } }
+function buzina() { const cp = S.modo === "capitao"; som.buzina(cp ? "balsa" : "carro", S.calmo); if (cp) { let n = 0; for (const l of lanchas) if (l.on && !(l.esp > 0) && Math.hypot(l.x - b.x, l.z - b.z) < 210) { l.esp = 7; const ff = Math.sign((l.x - b.x) * Math.sin(l.h)); if (ff < 0 && Math.abs(l.x - b.x) < 120) l.ha = Math.atan2(Math.sign(l.x - b.x) || 1, .35); n++; } if (n) uma("bz" + (S.tv / 25 | 0), () => { pt("Alertou com a buzina", 5); aviso("A lancha viu você e abriu caminho", "bom"); }); } }
 function pausa(v) { if (S.modo === "menu" || S.fase === "fim") return; S.pausa = v ?? !S.pausa; $("pausa").hidden = !S.pausa; }
 $("b-cam").onclick = trocaCam; $("b-buz").onclick = buzina; $("b-pausa").onclick = () => pausa(); $("b-volta").onclick = () => pausa(false); $("b-menu").onclick = $("f-menu").onclick = irMenu; $("b-acao").onclick = () => S.acao && S.acao(); $("b-som").onclick = $("b-som2").onclick = () => { som.liga(!som.on); for (const i of ["b-som", "b-som2"]) $(i).textContent = som.on ? "🔊 Som ligado" : "🔇 Som desligado"; };
 $("g-pe").onclick = () => { ficaEmPe = true; gira(); };

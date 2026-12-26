@@ -1,8 +1,8 @@
 // Céu, sol, mar, serras reais, chuva
-import { THREE, V, clamp, lerp, rnd, texNormais } from "./base.js";
+import { THREE, V, clamp, lerp, rnd, passo, texNormais } from "./base.js";
 
 export const CLIMAS = {
-  dia:   { nome: "Dia de sol", sol: [0.45, 0.80, -0.35], corSol: 0xfff1da, fSol: 3.3, zen: 0x2f73c4, hor: 0xbcd9ee, chao: 0x8fa9b5, amb: 0.75, nuvem: 0.42, corNuvem: 0xffffff, fundo: 0x0c4148, raso: 0x2f8478, nevoa: 0xb4d0e2, dist: [500, 5200], expo: 0.92, serra: 0xffffff },
+  dia:   { nome: "Dia de sol", sol: [0.45, 0.80, -0.35], corSol: 0xfff1da, fSol: 3.3, zen: 0x2f73c4, hor: 0xbcd9ee, chao: 0x8fa9b5, amb: 0.75, nuvem: 0.42, corNuvem: 0xffffff, fundo: 0x0a3d50, raso: 0x267d86, nevoa: 0xb4d0e2, dist: [500, 5200], expo: 0.92, serra: 0xffffff },
   tarde: { nome: "Pôr do sol", sol: [-0.80, 0.17, 0.50], corSol: 0xffa65a, fSol: 3.2, zen: 0x35557f, hor: 0xffb673, chao: 0x7a5a50, amb: 1.25, nuvem: 0.52, corNuvem: 0xffc79a, fundo: 0x0b2c3c, raso: 0x1e5a63, nevoa: 0xe0a47c, dist: [400, 4600], expo: 1.18, serra: 0xe8bda6 },
   chuva: { nome: "Chuva", sol: [0.3, 0.9, -0.2], corSol: 0xcfd9e0, fSol: 0.9, zen: 0x6f7f8b, hor: 0xaab6bd, chao: 0x6c777c, amb: 1.0, nuvem: 0.95, corNuvem: 0x98a3aa, fundo: 0x163b45, raso: 0x2f646a, nevoa: 0xa3b0b7, dist: [120, 1500], expo: 0.95, serra: 0x9aa6ac },
   noite: { nome: "Noite", sol: [-0.4, 0.62, 0.45], corSol: 0x9fb8e8, fSol: 0.75, zen: 0x071126, hor: 0x1f3452, chao: 0x0d1626, amb: 0.8, nuvem: 0.45, corNuvem: 0x2a3b56, fundo: 0x03131f, raso: 0x08303d, nevoa: 0x14243b, dist: [300, 3600], expo: 1.25, serra: 0x3c4c6a },
@@ -81,11 +81,11 @@ export function criaAmbiente(cena, renderer, leve) {
   const L = new THREE.TextureLoader(), serras = {};
   function serra(url, ang, alt, rep) {
     const tx = L.load(url); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; if (rep) { tx.wrapS = THREE.RepeatWrapping; tx.repeat.x = rep; tx.offset.x = .25 - rep / 2; }
-    const R = 2400, g = new THREE.CylinderGeometry(R, R, alt, 72, 1, true, -ang / 2, ang); g.translate(0, alt / 2 - 3, 0);
+    const R = 2400, g = new THREE.CylinderGeometry(R, R, alt, 72, 1, true, -ang / 2, ang); g.translate(0, alt / 2 - 3, 0); { const q = g.attributes.position, w = g.attributes.uv; for (let i = 0; i < q.count; i++) { const u = w.getX(i); q.setY(i, -3 + (q.getY(i) + 3) * passo(0, .16, u) * passo(0, .16, 1 - u)); } }
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tx, alphaTest: 0.35, side: THREE.BackSide, fog: false }));
     m.scale.x = -1; m.material.side = THREE.BackSide; m.renderOrder = -5; return m;   // vista de dentro, sem espelhar
   }
-  serras.ib = serra("img/jogo3d/serra-ilhabela.webp", 2.5, 600); serras.ss = serra("img/jogo3d/serra-saosebastiao.webp", 2.9, 470, 1.3);
+  serras.ib = serra("img/jogo3d/serra-ilhabela.webp", 2.9, 600); serras.ss = serra("img/jogo3d/serra-saosebastiao.webp", 2.9, 470, 1.3);
   cena.add(serras.ib, serras.ss);
 
   // ---- chuva ----
@@ -96,14 +96,14 @@ export function criaAmbiente(cena, renderer, leve) {
 
   const pm = new THREE.PMREMGenerator(renderer), cenaEnv = new THREE.Scene(); let env = null;
   const amb = {
-    sol, hemi, mar, serras, u, um, D: 1000, clima: null, dirSol: V(0, 1, 0),
+    sol, hemi, mar, serras, faixas: [], u, um, D: 1000, clima: null, dirSol: V(0, 1, 0),
     aplicar(nome, forcaMar) {
       const c = CLIMAS[nome]; amb.clima = nome; amb.dirSol.set(...c.sol).normalize();
       u.solDir.value.copy(amb.dirSol); u.corSol.value.set(c.corSol); u.zen.value.set(c.zen); u.hor.value.set(c.hor); u.chao.value.set(c.chao); u.corN.value.set(c.corNuvem); u.nuv.value = c.nuvem; u.noite.value = nome === "noite" ? 1 : 0;
       um.fundo.value.set(c.fundo); um.raso.value.set(c.raso); um.nev.value.set(c.nevoa); um.nd.value.set(c.dist[0], c.dist[1]); um.mar.value = forcaMar; um.fSol.value = c.fSol;
       sol.color.set(c.corSol); sol.intensity = c.fSol; hemi.color.set(c.zen).lerp(new THREE.Color(0xffffff), 0.45); hemi.groundColor.set(c.chao); hemi.intensity = c.amb;
       cena.fog = new THREE.Fog(c.nevoa, c.dist[0], c.dist[1]); renderer.toneMappingExposure = c.expo;
-      for (const k in serras) serras[k].material.color.set(c.serra);
+      for (const k in serras) serras[k].material.color.set(c.serra); for (const f of amb.faixas) f.material.color.set(c.serra);
       chuva.visible = nome === "chuva";
       const mk = domo.clone(); mk.material = pleno; { const ra = renderer.getRenderTarget(); renderer.setRenderTarget(rtC); renderer.render(cq, kq); renderer.setRenderTarget(ra); domo.material = ceuLeve; } cenaEnv.clear(); cenaEnv.add(mk); if (env) env.dispose(); env = pm.fromScene(cenaEnv, 0.02, 1, 6000); cena.environment = env.texture; cena.environmentIntensity = nome === "noite" ? 0.8 : 0.75;
     },
