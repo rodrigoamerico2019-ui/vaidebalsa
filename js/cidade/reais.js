@@ -5,7 +5,7 @@ export const NOMES = { "Escritõri": "Escritório Bar", "ponte": "Farma Ponte", 
 // prédios refeitos a partir das filmagens (não usam a fachada genérica) e contornos corrigidos
 export const REFEITOS = new Set([5, 56, 781, 782, 784, 788, 132, 3228, 145, 131, 139, 140, 32, 27, 1837, 85, 286, 287, 265, 629, 262, 272, 51, 12, 21, 22, 23, 52, 7, 1493, 1366, 1367, 770]);
 // letreiro já pintado na fachada refeita
-export const MUDOS = new Set(["Subway", "Posto Bela Ilha", "Supermercado do Frade", "Lanchonete Perequê", "Bebidaria Express", "Americanas", "Multivendas", "Galeria S. Jorge", "Elétrica Modelo", "Praia & Piscina", "Farma Conde", "Farma Ponte", "Supermercado Rosalina", "Banco do Brasil", "Claro"]);
+export const MUDOS = new Set(["Escritório Bar", "Subway", "Posto Bela Ilha", "Supermercado do Frade", "Lanchonete Perequê", "Bebidaria Express", "Americanas", "Multivendas", "Galeria S. Jorge", "Elétrica Modelo", "Praia & Piscina", "Farma Conde", "Farma Ponte", "Supermercado Rosalina", "Banco do Brasil", "Claro"]);
 // porta conferida em foto: [x, z, nx, nz]
 export const PORTAS = { "Supermercado Rosalina": [237.7, 415.3, -.279, -.96], "Banco do Brasil": [643, 281.7, -.413, -.911] };
 // piso de praça e pátios de paralelepípedo (cor na máscara do chão) e os jardins por cima
