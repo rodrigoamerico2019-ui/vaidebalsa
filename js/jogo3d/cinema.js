@@ -2,6 +2,8 @@
 import { THREE, V, clamp } from "./base.js";
 
 const VS = "varying vec2 q;void main(){q=uv;gl_Position=vec4(position.xy,0.,1.);}";
+// um pixel sem valor válido (borda distante) não pode se espalhar pelo brilho
+const OK = "vec3 ok(vec3 c){float s=c.r+c.g+c.b;return (s>=0.&&s<2e5)?c:vec3(0.);}";
 export const COR = {   // sombras, luzes, saturação, contraste, exposição, brilho, raios
   dia: [[.955, 1.0, 1.05], [1.065, 1.0, .925], 1.10, 1.10, 1.02, .55, .30], tarde: [[.93, .99, 1.08], [1.10, 1.0, .86], 1.14, 1.12, 1.0, .85, .75],
   chuva: [[.95, 1.0, 1.06], [1.0, 1.0, 1.0], .88, 1.10, 1.06, .5, 0], noite: [[.90, .98, 1.10], [1.07, 1.0, .91], 1.04, 1.08, 1.08, 1.0, 0],
@@ -10,10 +12,10 @@ export function criaCinema(renderer, leve) {
   const HF = THREE.HalfFloatType, rt = (o = {}) => new THREE.WebGLRenderTarget(4, 4, { type: HF, depthBuffer: false, ...o });
   const R = rt({ depthBuffer: true, samples: 2 }); if (!leve) { R.depthTexture = new THREE.DepthTexture(4, 4); R.depthTexture.type = THREE.UnsignedIntType; }
   const NB = leve ? 4 : 5, B = [...Array(NB)].map(() => rt()), AO = leve ? null : [rt(), rt()], RA = rt(), kq = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), cq = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false; cq.add(quad);
-  const mat = (fs, u, o = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: "varying vec2 q;" + fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false, ...o });
+  const mat = (fs, u, o = {}) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: "varying vec2 q;" + OK + fs, uniforms: Object.fromEntries(Object.entries(u).map(([k, v]) => [k, { value: v }])), depthTest: false, depthWrite: false, toneMapped: false, ...o });
   const T2 = () => new THREE.Vector2();
-  const mBr = mat(`uniform sampler2D t;uniform vec2 p;uniform float lim;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.);c+=min(texture2D(t,q+o*p).rgb,vec3(24.));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(lim,lim+1.1,l),1.);}`, { t: null, p: T2(), lim: 1.0 });
-  const mDn = mat(`uniform sampler2D t;uniform vec2 p;void main(){vec3 c=texture2D(t,q).rgb*.25;c+=(texture2D(t,q+p*vec2(1.5,1.5)).rgb+texture2D(t,q+p*vec2(-1.5,1.5)).rgb+texture2D(t,q+p*vec2(1.5,-1.5)).rgb+texture2D(t,q+p*vec2(-1.5,-1.5)).rgb)*.1875;gl_FragColor=vec4(c,1.);}`, { t: null, p: T2() });
+  const mBr = mat(`uniform sampler2D t;uniform vec2 p;uniform float lim;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,(i==0||i==2)?-1.:1.);c+=min(ok(texture2D(t,q+o*p).rgb),vec3(24.));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(lim,lim+1.1,l),1.);}`, { t: null, p: T2(), lim: 1.0 });
+  const mDn = mat(`uniform sampler2D t;uniform vec2 p;void main(){vec3 c=ok(texture2D(t,q).rgb)*.25;c+=(ok(texture2D(t,q+p*vec2(1.5,1.5)).rgb)+ok(texture2D(t,q+p*vec2(-1.5,1.5)).rgb)+ok(texture2D(t,q+p*vec2(1.5,-1.5)).rgb)+ok(texture2D(t,q+p*vec2(-1.5,-1.5)).rgb))*.1875;gl_FragColor=vec4(c,1.);}`, { t: null, p: T2() });
   const mUp = mat(`uniform sampler2D t;uniform vec2 p;void main(){vec3 c=texture2D(t,q).rgb*4.;c+=(texture2D(t,q+vec2(p.x,0.)).rgb+texture2D(t,q-vec2(p.x,0.)).rgb+texture2D(t,q+vec2(0.,p.y)).rgb+texture2D(t,q-vec2(0.,p.y)).rgb)*2.;c+=texture2D(t,q+p).rgb+texture2D(t,q-p).rgb+texture2D(t,q+vec2(p.x,-p.y)).rgb+texture2D(t,q-vec2(p.x,-p.y)).rgb;gl_FragColor=vec4(c/16.,1.);}`, { t: null, p: T2() }, { blending: THREE.AdditiveBlending, transparent: true });
   const mRa = mat(`uniform sampler2D t;uniform vec2 s;void main(){vec2 d=(s-q)/26.*.92;vec2 u=q;float w=1.,z=0.;vec3 c=vec3(0.);for(int i=0;i<26;i++){c+=min(texture2D(t,u).rgb,vec3(6.))*w;z+=w;w*=.955;u+=d;}gl_FragColor=vec4(c/z,1.);}`, { t: null, s: T2() });
   const Z = "uniform sampler2D z;uniform vec2 nf;float lz(vec2 u){float d=texture2D(z,u).r;return nf.x*nf.y/(nf.y-d*(nf.y-nf.x));}";
@@ -26,8 +28,8 @@ export function criaCinema(renderer, leve) {
   const mF = mat(`${leve ? "" : Z + "uniform sampler2D ao;uniform vec2 foco;"}uniform sampler2D t,b,bx,ra;uniform vec3 so,lu;uniform float sat,con,ex,kb,kr,tm,asp;uniform vec2 px;
       vec3 aces(vec3 v){const mat3 A=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777),O=mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602);v=A*v;v=(v*(v+.0245786)-.000090537)/(v*(.983729*v+.4329510)+.238081);return clamp(O*v,0.,1.);}
       void main(){vec2 c=q-.5;float r2=dot(c*vec2(asp,1.)/max(asp,1.),c*vec2(asp,1.)/max(asp,1.));vec2 ca=c*r2*.006;
-        vec3 h=vec3(texture2D(t,q+ca).r,texture2D(t,q).g,texture2D(t,q-ca).b);
-        ${leve ? "" : `vec3 v=(texture2D(t,q+vec2(px.x,0.)).rgb+texture2D(t,q-vec2(px.x,0.)).rgb+texture2D(t,q+vec2(0.,px.y)).rgb+texture2D(t,q-vec2(0.,px.y)).rgb)*.25;h=max(h+clamp(h-v,-.07,.07)*.35,0.);
+        vec3 h=vec3(ok(texture2D(t,q+ca).rgb).r,ok(texture2D(t,q).rgb).g,ok(texture2D(t,q-ca).rgb).b);
+        ${leve ? "" : `vec3 v=(ok(texture2D(t,q+vec2(px.x,0.)).rgb)+ok(texture2D(t,q-vec2(px.x,0.)).rgb)+ok(texture2D(t,q+vec2(0.,px.y)).rgb)+ok(texture2D(t,q-vec2(0.,px.y)).rgb))*.25;h=max(h+clamp(h-v,-.07,.07)*.35,0.);
         float D=lz(q);if(foco.y>0.){float m=smoothstep(foco.x*1.6,foco.x*9.,D)*foco.y*(1.-step(2300.,D));h=mix(h,texture2D(bx,q).rgb,m);}h*=mix(1.,texture2D(ao,q).r,.88);`}
         h+=texture2D(b,q).rgb*kb+texture2D(ra,q).rgb*kr;h*=ex/.6;h=aces(h);
         h=mix(vec3(0.),h,1.);h=pow(h,vec3(1./2.2));float l=dot(h,vec3(.2126,.7152,.0722));h=mix(vec3(l),h,sat);h=mix(h*so,h*lu,smoothstep(.15,.8,l));h=clamp(h,0.,1.);h=mix(h,h*h*(3.-2.*h),(con-1.)*3.2);

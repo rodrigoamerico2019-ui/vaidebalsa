@@ -2,13 +2,14 @@
 import { THREE, V, clamp, lerp, passo, Montador, LISO, texTela } from "../jogo3d/base.js";
 import { pbr, relevoDe, RUIDO } from "./pbr.js";
 import { CASAS, PARCEIROS } from "./cores.js";
-import { EXTRAS, NOMES, REFEITOS, FORMA, CAIS, PLANTAS, MUDOS, PATIOS, PORTAS, PISOS } from "./reais.js";
+import { EXTRAS, LUGARES, NOMES, REFEITOS, FORMA, CAIS, PLANTAS, MUDOS, PATIOS, PORTAS, PISOS } from "./reais.js";
 
 const T = 160, IMG = "img/cidade/";
 export const CARRO = new Set(["secondary", "tertiary", "residential", "living_street", "unclassified", "secondary_link", "tertiary_link", "service"]);
 export const CATS = {
   mercado: ["Mercado", "🛒", 0, "#1c7a3d"], farmacia: ["Farmácia", "💊", 1, "#b3202a"], restaurante: ["Restaurante", "🍽️", 2, "#7a3b16"], moda: ["Moda praia", "👙", 3, "#0d6f8f"], sorvete: ["Sorveteria", "🍦", 4, "#c2417c"],
   loja: ["Loja", "🛍️", 3, "#31506e"], padaria: ["Padaria e café", "☕", 5, "#8a5a1e"], lanche: ["Lanchonete", "🍔", 5, "#c0501a"], banco: ["Caixa eletrônico", "🏧", 6, "#22406e"], posto: ["Posto", "⛽", 6, "#b77a00"], pousada: ["Pousada", "🛏️", 7, "#4b5a2a"],
+  bebidas: ["Bebidas e gelo", "🥤", 0, "#1b1b1b"], igreja: ["Igreja", "⛪", 7, "#15171a"], prefeitura: ["Prefeitura", "🏛️", 7, "#1c4f86"],
 };
 const porB = (l, b) => l.some((q) => q.b === b);
 let sem = 11; const R = () => (sem = (sem * 16807) % 2147483647) / 2147483647, RR = (a, b) => a + (b - a) * R();
@@ -117,6 +118,8 @@ export async function criaMundo(cena, leve, diz = () => {}) {
   const pred = [], obst = (g, topo) => { const bb = cx(g), o = { g, bb, topo }; pred.push(o); for (let x = Math.floor(bb[0] / 20); x <= Math.floor(bb[2] / 20); x++) for (let z = Math.floor(bb[1] / 20); z <= Math.floor(bb[3] / 20); z++) poe(GP, x * 5000 + z, o); };
   { const p = lojas.find((l) => l.n === "Posto Ipiranga" && l.z > 0); if (p) Object.assign(p, { x: -22, z: 476.2, nx: 0, nz: -1, mudo: true }); }
   { const p = lojas.find((l) => l.n === "Farma Conde" && l.z > 400); if (p) Object.assign(p, { x: 23.05, z: 477.3, nx: -.985, nz: .175 }); }
+  for (const [n, c, x, z, nx, nz, b, L] of LUGARES) lojas.push({ n, c, x, z, nx, nz, b, L, Lp: L, id: 1200 + lojas.length, par: null, mudo: true });
+  { const p = lojas.find((l) => l.n === "Subway"); if (p) Object.assign(p, { x: 1007.5, z: -223.8, L: 9 }); const f = lojas.find((l) => l.n === "Supermercado do Frade" && l.x > 1015); if (f) Object.assign(f, { x: 1028.6, z: -508.4, nx: .982, nz: -.19 }); for (const l of lojas) { if (l.n === "Farma Conde" && l.z < 0) Object.assign(l, { x: 1050.2, z: -465.8, nx: .893, nz: -.45, mudo: false }); if (l.n === "Supermercado do Frade") l.prod = "frade"; if (l.n === "Bebidaria Express") l.c = "bebidas"; if (l.n === "Bradesco" && l.b === 52) Object.assign(l, { x: 1045, z: -672.7, nx: -.97, nz: .243, mudo: true }); } }
   const porPred = new Map(); lojas.forEach((l) => poe(porPred, l.b, l));
   const blocos = new Map(), bloco = (x, z) => { const i = Math.floor((x - X0) / T), j = Math.floor((z - Z0) / T), k = j * 100 + i; let b = blocos.get(k); if (!b) blocos.set(k, b = { x: X0 + (i + .5) * T, z: Z0 + (j + .5) * T, P: [], N: [], U: [], C: [], A: [], TP: [], TN: [], TU: [], TC: [] }); return b; };
   const quadP = (b, a0, a1, b0, b1, n, u0, u1, v0, v1, c, m, s) => { // a,b na parede; u cresce de b para a
@@ -133,14 +136,14 @@ export async function criaMundo(cena, leve, diz = () => {}) {
     g.forEach((p, i) => {
       const q = g[(i + 1) % n], l = Math.hypot(q[0] - p[0], q[1] - p[1]); if (l < .15) return; const nn = [(q[1] - p[1]) / l, -(q[0] - p[0]) / l], mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, lj = L && L.find((o) => Math.abs((o.x - p[0]) * nn[0] + (o.z - p[1]) * nn[1]) < .3 && Math.hypot(o.x - mx, o.z - mz) < l / 2 + .1), at = (t, y) => [p[0] + (q[0] - p[0]) * t, y, p[1] + (q[1] - p[1]) * t];
       const plano = (t0, t1, ya, yb, c = pl) => quadP(b, at(t0, ya), at(t0, yb), at(t1, ya), at(t1, yb), nn, l * t1 / 3, l * t0 / 3, ya / 3, yb / 3, c, 1, 0);
-      if (y1 - y0 > .02) plano(0, 1, y0 - .6, y1); const face = lj || i === fr || (l > 4.5 && R() < .42);
+      if (y1 - y0 > .02) plano(0, 1, y0 - .6, y1); let face = lj || i === fr || (l > 4.5 && R() < .42), Rz = R; if (!face && l > 4) { const r = pertoRua(mx, mz, 26, (q) => q.k === "secondary"); if (r && ((r.x - mx) * nn[0] + (r.z - mz) * nn[1]) / (r.d || 1) > .6) { face = true; Rz = () => .5; } }   // nenhuma parede cega para a avenida
       if (!face || l < 3) { plano(0, 1, y1, topo); return; }
       const yb = clamp(Math.max(alt(p[0], p[1]), alt(q[0], q[1]), alt(mx, mz)) + .04, y0, y1);
       const nb = Math.max(1, Math.round(l / (lj ? 6.4 : 7.2)));
-      for (let k = 0; k < nb; k++) { const t0 = k / nb, t1 = (k + 1) / nb, s = R();
-        if (lj) { const c = CATS[lj.c][2], [a, d, e, w] = cel(c % 4, 4 + (c >> 2)); quadP(b, at(t0, yb), at(t0, yb + pe), at(t1, yb), at(t1, yb + pe), nn, a, d, e, w, [1, 1, 1], 2, s); if (and > 1) for (let a2 = 1; a2 < and; a2++) quadP(b, at(t0, yb + pe + (a2 - 1) * 2.95), at(t0, yb + pe + a2 * 2.95), at(t1, yb + pe + (a2 - 1) * 2.95), at(t1, yb + pe + a2 * 2.95), nn, u0, u1, lerp(v0, v1, .5), v1, cv, 0, R()); }
+      for (let k = 0; k < nb; k++) { const t0 = k / nb, t1 = (k + 1) / nb, s = Rz();
+        if (lj) { const c = CATS[lj.c][2], [a, d, e, w] = cel(c % 4, 4 + (c >> 2)); quadP(b, at(t0, yb), at(t0, yb + pe), at(t1, yb), at(t1, yb + pe), nn, a, d, e, w, [1, 1, 1], 2, s); if (and > 1) for (let a2 = 1; a2 < and; a2++) quadP(b, at(t0, yb + pe + (a2 - 1) * 2.95), at(t0, yb + pe + a2 * 2.95), at(t1, yb + pe + (a2 - 1) * 2.95), at(t1, yb + pe + a2 * 2.95), nn, u0, u1, lerp(v0, v1, .5), v1, cv, 0, Rz()); }
         else if (and === 1) quadP(b, at(t0, yb), at(t0, yb + h), at(t1, yb), at(t1, yb + h), nn, u0, u1, v0, lerp(v0, v1, .495), cv, 0, s);
-        else { quadP(b, at(t0, yb), at(t0, yb + pe + 2.95), at(t1, yb), at(t1, yb + pe + 2.95), nn, u0, u1, v0, v1, cv, 0, s); for (let a2 = 2; a2 < and; a2++) quadP(b, at(t0, yb + pe + (a2 - 1) * 2.95), at(t0, yb + pe + a2 * 2.95), at(t1, yb + pe + (a2 - 1) * 2.95), at(t1, yb + pe + a2 * 2.95), nn, u0, u1, lerp(v0, v1, .5), v1, cv, 0, R()); } }
+        else { quadP(b, at(t0, yb), at(t0, yb + pe + 2.95), at(t1, yb), at(t1, yb + pe + 2.95), nn, u0, u1, v0, v1, cv, 0, s); for (let a2 = 2; a2 < and; a2++) quadP(b, at(t0, yb + pe + (a2 - 1) * 2.95), at(t0, yb + pe + a2 * 2.95), at(t1, yb + pe + (a2 - 1) * 2.95), at(t1, yb + pe + a2 * 2.95), nn, u0, u1, lerp(v0, v1, .5), v1, cv, 0, Rz()); } }
       plano(0, 1, yb + h, topo); if (lj) for (const o of L) if (Math.abs((o.x - p[0]) * nn[0] + (o.z - p[1]) * nn[1]) < .3 && Math.hypot(o.x - mx, o.z - mz) < l / 2 + .1) { o.y = alt(mx + nn[0], mz + nn[1]); o.ys = yb; o.pe = pe; o.L = Math.min(l, 12); }
     });
     // telhado: quatro águas de telha ou laje

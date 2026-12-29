@@ -30,7 +30,7 @@ export function criaTransito(W, malha, frota, G, leve) {
   for (let i = 0; i < NC; i++) { const c = frota.sorteia(null, true); c.dv = 0; c.dir = i % 3 !== 0; c.of = () => faixa(c) - c.dv; c.on = false; c.vis = false; carros.push(c); }
   for (let i = 0; i < NP; i++) { const s = Math.random() < .5 ? 1 : -1, p = G.novo(G.ids[i % G.ids.length], 0, 0, 0, 0); p.ped = true; p.of = () => s * (p.r.w / 2 + 1.05); p.vis = false; p.vb = (.92 + Math.random() * .28) * G.tipos[p.id].seq.walk[3]; gente.push(p); }
   let ini = true; const T = {
-    carros, gente, sustos: 0,
+    carros, gente, sustos: 0, extra: [],
     passo(dt, jog, carroJ) {
       const X = jog.x, Z = jog.z; for (const c of carros) {
         const d = c.on ? Math.hypot(c.x - X, c.z - Z) : 1e9; if (d > 270) { c.on = nova(X, Z, ini ? 35 : 110, 235, c); c.vis = c.on; if (c.on && carros.some((q) => q !== c && q.on && Math.hypot(q.x - c.x, q.z - c.z) < 11)) { c.on = c.vis = false; } c.v = 6; c.par = c.dv = c.imp = c.livre = 0; if (!c.on) continue; }
@@ -39,7 +39,7 @@ export function criaTransito(W, malha, frota, G, leve) {
         // carro do jogador parado na rua: os outros desviam. Cruzamento travado: passa um de cada vez
         { const dx = carroJ.x - c.x, dz = carroJ.z - c.z, f = dx * fx + dz * fz, l = Math.abs(dx * fz - dz * fx), des = Math.abs(carroJ.v || 0) < .5 && f > -7 && f < 22 && l < 5.5; c.dv += clamp((des ? 3.3 : 0) - c.dv, -1.6 * dt, 2.4 * dt); }
         if (c.par > 3) c.imp = 3.5; else c.imp = (c.imp || 0) - dt; if (c.par > 10) c.livre = 3; else c.livre = (c.livre || 0) - dt; const meu = carros.indexOf(c);
-        for (let i = 0; i < carros.length; i++) { const q = carros[i]; if (q === c || !q.on || c.livre > 0) continue; if (c.imp > 0 && i > meu && Math.cos(q.h - c.h) < .75) continue; ve(q.x, q.z, 1.9); } ve(carroJ.x, carroJ.z, c.dv > 1.5 ? 1.45 : 2.1); if (jog !== carroJ) ve(X, Z, 1.6); if (d < 90) for (const p of gente) if (p.vis) ve(p.x, p.z, 1.3);
+        for (let i = 0; i < carros.length; i++) { const q = carros[i]; if (q === c || !q.on || c.livre > 0) continue; if (c.imp > 0 && i > meu && Math.cos(q.h - c.h) < .75) continue; ve(q.x, q.z, 1.9); } for (const q of T.extra) ve(q.x, q.z, 2.3); ve(carroJ.x, carroJ.z, c.dv > 1.5 ? 1.45 : 2.1); if (jog !== carroJ) ve(X, Z, 1.6); if (d < 90) for (const p of gente) if (p.vis) ve(p.x, p.z, 1.3);
         vm = Math.min(vm, Math.max(0, (g - 5.6) * .75)); c.par = c.v < .3 ? c.par + dt : 0; if (c.par > 9 && d > 40) { c.on = c.vis = false; c.x = 1e6; continue; } c.v += clamp(vm - c.v, -9 * dt, 2.6 * dt); c.x += fx * c.v * dt; c.z += fz * c.v * dt; c.giro = (c.giro || 0) + c.v * dt / .33; W.assenta(c);
       }
       for (const p of gente) {

@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Montserrat:ital,wght@0,800;0,900;1,900&display=swap">
 <link rel="stylesheet" href="css/jogo3d.css?v=4">
-<link rel="stylesheet" href="css/cidade.css?v=2">
+<link rel="stylesheet" href="css/cidade.css?v=3">
 </head>
 <body>
 <main id="palco">
@@ -33,7 +33,7 @@
     <details class="mais"><summary>Mais opções</summary>
     <div class="lin"><span>Seu carro</span><div class="seg" id="g-car"><button type="button" data-v="hatch" aria-pressed="true">Hatch</button><button type="button" data-v="seda" aria-pressed="false">Sedã</button><button type="button" data-v="suv" aria-pressed="false">SUV</button><button type="button" data-v="picape" aria-pressed="false">Picape</button></div></div>
     <div class="lin"><span>Cor</span><div class="seg" id="g-cor"><button type="button" data-v="0xb01219" style="--c:#c4161e" aria-label="Vermelho" aria-pressed="true"></button><button type="button" data-v="0xf2f3f4" style="--c:#f2f3f4" aria-label="Branco" aria-pressed="false"></button><button type="button" data-v="0xb9bec4" style="--c:#a9aeb4" aria-label="Prata" aria-pressed="false"></button><button type="button" data-v="0x15171a" style="--c:#15171a" aria-label="Preto" aria-pressed="false"></button><button type="button" data-v="0x1d4d98" style="--c:#1d4d98" aria-label="Azul" aria-pressed="false"></button></div></div>
-    <p class="recp cred">Ruas, prédios e comércios: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relevo: Terrain Tiles (AWS). Pessoas: Microsoft Rocketbox (MIT). Chegada da balsa reconstruída com consulta a imagens de alemenezes, brunolemos e marciosampaio no <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0). Chão: Poly Haven (CC0). Fachadas, interiores e veículos ilustrativos.</p>
+    <p class="recp cred">Ruas, prédios e comércios: © colaboradores do <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>. Relevo: Terrain Tiles (AWS). Pessoas: Microsoft Rocketbox (MIT). Chegada da balsa reconstruída com consulta a imagens de alemenezes, brunolemos e marciosampaio no <a href="https://www.mapillary.com" target="_blank" rel="noopener">Mapillary</a> (CC BY-SA 4.0). Chão: Poly Haven (CC0). Fachadas da avenida e pintura do ônibus: reproduções geradas por IA a partir de fotos abertas. Interiores ilustrativos. Sem vínculo com as marcas citadas.</p>
     </details>
     <p class="alerta">Motorista: jogue só com o carro parado e desligado.</p>
   </div></section>
@@ -60,9 +60,10 @@
     </div>
     <div class="acaoL"><button id="b-acao" type="button" hidden></button></div>
     <div id="rotas" hidden><div><b>Para onde?</b><button id="rt-x" type="button" aria-label="Fechar">✕</button></div><div id="rt-l">
-      <button type="button" data-k="praia">🏖️ Praia</button><button type="button" data-k="mercado">🛒 Mercado</button><button type="button" data-k="farmacia">💊 Farmácia</button><button type="button" data-k="restaurante">🍽️ Restaurante</button><button type="button" data-k="moda">👙 Moda praia</button><button type="button" data-k="padaria,sorvete">☕ Café</button><button type="button" data-k="pousada">🛏️ Pousada</button><button type="button" data-k="balsa">⛴️ Balsa</button></div></div>
+      <button type="button" data-k="praia">🏖️ Praia</button><button type="button" data-k="mercado">🛒 Mercado</button><button type="button" data-k="farmacia">💊 Farmácia</button><button type="button" data-k="restaurante">🍽️ Restaurante</button><button type="button" data-k="moda">👙 Moda praia</button><button type="button" data-k="padaria,sorvete">☕ Café</button><button type="button" data-k="pousada">🛏️ Pousada</button><button type="button" data-k="balsa">⛴️ Balsa</button><button type="button" data-k="frade">🛒 Frade</button><button type="button" data-k="igreja">⛪ Lagoinha</button><button type="button" data-k="prefeitura">🏛️ Prefeitura</button><button type="button" data-k="bancos">🏦 Bancos</button><button type="button" data-k="mapa">🗿 Mapa da Ilha</button><button type="button" data-k="peixe">🐟 Escultura dos peixes</button><button type="button" data-k="onibus">🚌 Ponto de ônibus</button><button type="button" data-k="carro">🚗 Trazer meu carro</button></div></div>
   </div>
 
+  <div id="busao" role="status" hidden></div>
   <section id="loja" hidden aria-label="Comércio"><div id="lj-foto"></div>
     <div class="lj"><div class="ljt"><div><h2 id="lj-n"></h2><p id="lj-s"></p></div><span>🐚 <b id="lj-c"></b></span></div><div id="lj-l"></div><p id="lj-m" role="status"></p><p id="lj-anu" hidden>Este espaço pode ter a fachada, as fotos e os produtos do seu negócio.</p><button class="b sol" id="lj-x" type="button">Voltar para a rua</button></div>
   </section>
@@ -71,6 +72,6 @@
   <div class="cx" id="preso" role="dialog" aria-labelledby="pr-h" hidden><div><h2 id="pr-h">Abordado pela polícia</h2><p id="pr-t"></p><button class="b sol" id="pr-x" type="button">Continuar</button></div></div>
   <div class="cx" id="pausa" hidden><div><h2>Pausado</h2><button class="b sol" id="b-volta" type="button">Continuar</button><button class="b" id="b-solta" type="button">Voltar para a rua mais próxima</button><button class="b" id="b-som" type="button">🔊 Som ligado</button><button class="b" id="b-zera" type="button">Zerar pontos</button><button class="b" id="b-menu" type="button">Sair para o menu</button><p class="recp">Computador: WASD ou setas, E entra e sai, Espaço freio de mão, Shift corre, C câmera, M destinos. Arraste para olhar.</p></div></div>
 </main>
-<script type="module" src="js/cidade.min.js?v=3"></script>
+<script type="module" src="js/cidade.min.js?v=4"></script>
 </body>
 </html>
