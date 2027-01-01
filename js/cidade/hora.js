@@ -10,12 +10,12 @@ export function criaHora(amb, W, leve) {
   const Q = [[0, noite], [4.6, noite], [5.5, azul], [6.3, manha], [7.6, quase], [9.5, dia], [15.5, dia], [17, quase], [18.1, ouro], [18.9, azul], [19.8, noite], [24, noite]];
   const c = {}; for (const k of CK) c[k] = new THREE.Color(); const g = [[1, 1, 1], [1, 1, 1], 1, 1, 1, 1, 0], d = V(); let tC = 0, tE = 0, n = 0; const mix = (a, b, f) => a.map((x, i) => Array.isArray(x) ? x.map((y, j) => lerp(y, b[i][j], f)) : lerp(x, b[i], f));
   const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-  const H = { h: 9, dia: new Date().getDay(), noite: 0, nome: "dia", grade: g,
+  const H = { ceu: null, h: 9, dia: new Date().getDay(), noite: 0, nome: "dia", grade: g,
     passo(dt, t, ja) {
       H.h += dt * .1; if (H.h >= 24) { H.h -= 24; H.dia = (H.dia + 1) % 7; } let i = 0; while (i < Q.length - 2 && Q[i + 1][0] <= H.h) i++; const [ha, A] = Q[i], [hb, B] = Q[i + 1], f = suav(0, 1, (H.h - ha) / (hb - ha)); for (const k of CK) c[k].copy(A[k]).lerp(B[k], f); for (const k of NK) c[k] = lerp(A[k], B[k], f); H.grade = mix(A.g, B.g, f);
       const s = (H.h - 5.6) / 13 * Math.PI, dd = H.h > 5.6 && H.h < 18.6; if (dd) d.set(Math.cos(s), Math.max(.045, Math.sin(s)), .30 - .12 * Math.sin(s)).normalize(); else { const l = ((H.h + 24 - 18.6) % 24) / 11 * Math.PI; d.set(Math.cos(l) * .8, .28 + .6 * Math.sin(l), -.42).normalize(); }
       const bo = dd ? suav(0, .16, Math.sin(s)) : suav(0, .10, Math.sin(clamp(((H.h + 24 - 18.6) % 24) / 11, 0, 1) * Math.PI)); c.fSol *= .04 + .96 * bo; H.noite = c.noite; H.nome = H.h > 6.8 && H.h < 17.2 ? "dia" : H.h > 5.8 && H.h < 18.7 ? "tarde" : "noite"; n++;
-      let r = 0; if (ja || (tC -= dt) < 0) { r = 1; tC = leve ? 1.1 : .5; } if (ja || (tE -= dt) < 0) { r = 2; tE = leve ? 7 : 3.5; } amb.livre(c, d, c.noite, .34, r); W.noite(suav(.15, .8, c.noite));
+      let r = 0; if (ja || (tC -= dt) < 0) { r = 1; tC = leve ? 1.1 : .5; } if (ja || (tE -= dt) < 0) { r = 2; tE = leve ? 7 : 3.5; } if (H.ceu) H.ceu(c, d, c.noite, r || ja); amb.livre(c, d, c.noite, .34, r); W.noite(suav(.15, .8, c.noite));
     },
     diaTxt: () => DIAS[H.dia], txt() { const m = Math.floor(H.h * 6) * 10; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }, icone() { return H.nome === "dia" ? "☀️" : H.nome === "tarde" ? "🌅" : "🌙"; },
   };

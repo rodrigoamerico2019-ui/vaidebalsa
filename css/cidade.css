@@ -28,3 +28,4 @@
 
 .modos.tres{grid-template-columns:repeat(3,1fr)}.modo.pol{background:linear-gradient(135deg,#a3121d,#5d0f2c);color:#fff}
 @media(max-width:560px){.modos.tres{grid-template-columns:1fr}.modos.tres .modo{min-height:0}}
+#graf{z-index:9}#graf .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}#graf .fx{grid-template-columns:1fr 1fr;margin-top:10px}#graf .seg button{min-height:44px;padding:0 8px;font-size:.85rem}#graf details{text-align:left}#graf summary{min-height:44px;display:flex;align-items:center;cursor:pointer}#graf>div{max-height:calc(100% - 16px);overflow:auto}

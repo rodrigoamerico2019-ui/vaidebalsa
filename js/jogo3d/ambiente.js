@@ -14,13 +14,14 @@ export function criaAmbiente(cena, renderer, leve) {
   sol.castShadow = true; sol.shadow.mapSize.setScalar(leve ? 1024 : 2048);
   const sc = sol.shadow.camera; sc.near = 1; sc.far = 260; sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.05;
   cena.add(sol, sol.target, hemi);
-  const u = { solDir: { value: V(0, 1, 0) }, corSol: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, chao: { value: new THREE.Color() }, corN: { value: new THREE.Color() }, nuv: { value: 0.4 }, t: { value: 0 }, noite: { value: 0 }, gP: { value: V(0, 1, 0) }, gC: { value: V(1, 0, 0) }, lua: { value: 0 } };
+  const u = { solDir: { value: V(0, 1, 0) }, corSol: { value: new THREE.Color() }, zen: { value: new THREE.Color() }, hor: { value: new THREE.Color() }, chao: { value: new THREE.Color() }, corN: { value: new THREE.Color() }, nuv: { value: 0.4 }, t: { value: 0 }, noite: { value: 0 }, gP: { value: V(0, 1, 0) }, gC: { value: V(1, 0, 0) }, lua: { value: 0 }, tAtm: { value: null }, fAtm: { value: 0 } };   // tAtm/fAtm: céu físico opcional (usado pela cidade)
   const CEU = `
-    uniform vec3 solDir,corSol,zen,hor,chao,corN;uniform float nuv,t,noite,lua;uniform vec3 gP,gC;
+    uniform vec3 solDir,corSol,zen,hor,chao,corN;uniform float nuv,t,noite,lua;uniform vec3 gP,gC;uniform sampler2D tAtm;uniform float fAtm;
     float h21(vec2 p){p=fract(p*vec2(123.34,345.45));p+=dot(p,p+34.345);return fract(p.x*p.y);}
     float n21(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
     float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<5;i++){s+=a*n21(p);p=mat2(1.6,1.2,-1.2,1.6)*p;a*=.5;}return s;}
-    vec3 ceuBase(vec3 d){float y=max(d.y,0.);vec3 c=mix(hor,zen,pow(clamp(y*1.25,0.,1.),.52));float s=max(dot(d,solDir),0.);c+=corSol*(pow(s,6.)*.10+pow(s,60.)*.22)*(noite>.5?.16:1.);return d.y<0.?mix(hor,chao,clamp(-d.y*5.,0.,1.)):c;}`;
+    vec3 ceuFis(vec3 d){float a=acos(clamp(dot(normalize(d.xz+1e-5),normalize(solDir.xz+1e-5)),-1.,1.))/3.14159;return texture2D(tAtm,vec2(a,clamp(sqrt(max(d.y,0.)),.01,.99))).rgb;}
+    vec3 ceuBase(vec3 d){float y=max(d.y,0.);vec3 c=mix(hor,zen,pow(clamp(y*1.25,0.,1.),.52));float s=max(dot(d,solDir),0.);c+=corSol*(pow(s,6.)*.10+pow(s,60.)*.22)*(noite>.5?.16:1.);if(fAtm>.001)c=mix(c,ceuFis(d),fAtm);return d.y<0.?mix(fAtm>.001?c:hor,chao,clamp(-d.y*5.,0.,1.)):c;}`;
   const domo = new THREE.Mesh(new THREE.SphereGeometry(5600, 32, 20), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false, uniforms: u,
     vertexShader: "varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
@@ -98,7 +99,7 @@ export function criaAmbiente(cena, renderer, leve) {
 
   const pm = new THREE.PMREMGenerator(renderer), cenaEnv = new THREE.Scene(); let env = null;
   const amb = {
-    ceu,
+    ceu, texCeu: rtC.texture,
     sol, hemi, mar, serras, faixas: [], u, um, D: 1000, clima: null, dirSol: V(0, 1, 0),
     aplicar(nome, forcaMar) {
       const c = CLIMAS[nome]; amb.clima = nome; amb.dirSol.set(...c.sol).normalize(); ceu.G.visible = nome === "noite"; if (nome === "noite") { u.gP.value.copy(ceu.polo); u.gC.value.copy(ceu.centro); u.lua.value = ceu.lua.y > .12 ? 1 : 0; if (u.lua.value) amb.dirSol.copy(ceu.lua); }
